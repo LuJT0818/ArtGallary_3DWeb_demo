@@ -15,6 +15,7 @@ import '@fontsource/noto-sans-sc/chinese-simplified-500.css';
 
 import './styles.css';
 import { artworks } from './data.js';
+import { applyStoredOverrides, subscribeArtworkUpdates } from './store.js';
 import { GalleryScene } from './scene.js';
 
 const $ = (sel, root = document) => root.querySelector(sel);
@@ -27,33 +28,38 @@ const pageTitle = 'AURÉLIA — Musée des Beaux-Arts · Galerie Dorée';
 /* ------------------------------------------------------------------ */
 /*  Site modules (left navigation)                                     */
 /* ------------------------------------------------------------------ */
-const modules = [
-  {
-    id: 'gallery',
-    kind: 'gallery',
-    num: '00',
-    zh: '展厅总览',
-    fr: 'Galerie Dorée',
-    sub: 'Salle d’Honneur · I',
-  },
-  ...artworks.map((art, i) => ({
-    id: `art-${i}`,
-    kind: 'art',
-    index: i,
-    num: pad2(i + 1),
-    zh: art.titleZh,
-    fr: art.title.replace(/\s*\([^)]*\)\s*$/, ''),
-    sub: `${art.artist} · ${art.date}`,
-  })),
-  {
-    id: 'visit',
-    kind: 'visit',
-    num: pad2(artworks.length + 1),
-    zh: '参观信息',
-    fr: 'Votre visite',
-    sub: 'Horaires · Accès · Tarifs',
-  },
-];
+/* Built in boot() after any locally saved artwork customisations are applied. */
+let modules = [];
+
+function buildModules() {
+  modules = [
+    {
+      id: 'gallery',
+      kind: 'gallery',
+      num: '00',
+      zh: '展厅总览',
+      fr: 'Galerie Dorée',
+      sub: 'Salle d’Honneur · I',
+    },
+    ...artworks.map((art, i) => ({
+      id: `art-${i}`,
+      kind: 'art',
+      index: i,
+      num: pad2(i + 1),
+      zh: art.titleZh,
+      fr: art.title.replace(/\s*\([^)]*\)\s*$/, ''),
+      sub: `${art.artist} · ${art.date}`,
+    })),
+    {
+      id: 'visit',
+      kind: 'visit',
+      num: pad2(artworks.length + 1),
+      zh: '参观信息',
+      fr: 'Votre visite',
+      sub: 'Horaires · Accès · Tarifs',
+    },
+  ];
+}
 
 /* ------------------------------------------------------------------ */
 /*  Element refs                                                       */
@@ -897,14 +903,38 @@ function initUIEvents() {
 }
 
 /* ------------------------------------------------------------------ */
+/*  Local customisation sync (edits saved from the admin atelier)      */
+/* ------------------------------------------------------------------ */
+let syncReloading = false;
+
+function initArtworkSync() {
+  subscribeArtworkUpdates(() => {
+    if (syncReloading) return;
+    syncReloading = true;
+    showToast('馆藏信息已更新，正在同步首页…');
+    window.setTimeout(() => window.location.reload(), 900);
+  });
+}
+
+/* ------------------------------------------------------------------ */
 /*  Boot                                                               */
 /* ------------------------------------------------------------------ */
 async function boot() {
+  // Apply any artwork text / image overrides saved in the admin atelier
+  // before modules, rail, navigation and the 3D scene read the data.
+  try {
+    await applyStoredOverrides(artworks);
+  } catch (err) {
+    console.warn('[AURÉLIA] Lecture des personnalisations locales impossible :', err);
+  }
+
+  buildModules();
   buildRail();
   buildNav();
   initUIEvents();
   initCursor();
   initFrameTilt();
+  initArtworkSync();
 
   startLoaderCreep();
   setLoader(8, 'Chargement des collections…');
