@@ -1243,6 +1243,27 @@ body.admin-body {
   overflow-wrap: anywhere;
 }
 
+.adm-image__fit {
+  margin: 0;
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  padding: 3px 8px;
+  border: 1px solid rgba(207, 163, 92, 0.28);
+  border-radius: 999px;
+  font-family: var(--font-sans);
+  font-size: 10px;
+  font-weight: 500;
+  line-height: 1.5;
+  letter-spacing: 0.02em;
+  color: rgba(240, 209, 142, 0.86);
+  background: rgba(207, 163, 92, 0.08);
+}
+
+.adm-image__fit[hidden] {
+  display: none;
+}
+
 .adm-hint {
   margin: 0;
   font-family: var(--font-sans);

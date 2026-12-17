@@ -25,6 +25,7 @@ import {
   deleteOverride,
   clearOverrides,
   notifyArtworkUpdate,
+  fitFrameToAspect,
 } from './store.js';
 
 const $ = (sel, root = document) => root.querySelector(sel);
@@ -69,6 +70,7 @@ const el = {
   imageInput: $('#imageInput'),
   imgThumb: $('#imgThumb'),
   imgMeta: $('#imgMeta'),
+  imgFit: $('#imgFit'),
   resetImageBtn: $('#resetImageBtn'),
   editStatus: $('#editStatus'),
   undoBtn: $('#undoBtn'),
@@ -646,16 +648,44 @@ function formatBytes(bytes) {
   return `${Math.max(1, Math.round(bytes / 1024))} KB`;
 }
 
+/** Aspect ratio (width / height) the frame should take for the current draft. */
+function currentAspect() {
+  const img = state.draftImage;
+  const art = currentArt();
+  return img && img.width > 0 && img.height > 0 ? img.width / img.height : art.imageAspect;
+}
+
+const COMMON_RATIOS = [
+  [1, 1], [5, 4], [4, 3], [3, 2], [16, 10], [16, 9], [21, 9], [2, 1], [3, 1],
+  [4, 5], [3, 4], [2, 3], [10, 16], [9, 16], [9, 21], [1, 2], [1, 3],
+];
+
+function formatRatio(aspect) {
+  for (const [rw, rh] of COMMON_RATIOS) {
+    const target = rw / rh;
+    if (Math.abs(aspect - target) / target < 0.004) return `${rw} : ${rh}`;
+  }
+  return aspect >= 1 ? `${aspect.toFixed(2)} : 1` : `1 : ${(1 / aspect).toFixed(2)}`;
+}
+
 function updateImageMeta() {
   const img = state.draftImage;
+  const art = currentArt();
+  const aspect = currentAspect();
+  const fit = fitFrameToAspect(art, aspect);
+  const fitNote = `画框自适应 ${formatRatio(aspect)} · 展厅尺寸约 ${fit.w.toFixed(2)} × ${fit.h.toFixed(2)} m`;
   if (img) {
     const name = img.name ? ` · ${img.name}` : '';
     el.imgMeta.textContent = `自定义图像 · ${img.width} × ${img.height} px · ${formatBytes(img.size)}${name}`;
+    el.imgFit.textContent = fitNote;
+    el.imgFit.hidden = false;
     return;
   }
   const w = el.previewImage.naturalWidth;
   const h = el.previewImage.naturalHeight;
   el.imgMeta.textContent = w && h ? `默认图像 · ${w} × ${h} px` : '默认图像';
+  el.imgFit.textContent = fitNote;
+  el.imgFit.hidden = false;
 }
 
 function renderPreviewImage() {
@@ -681,10 +711,11 @@ function fitPreviewFrame() {
   const art = currentArt();
   const stageW = el.previewStage.clientWidth;
   if (!stageW || !art) return;
+  const aspect = currentAspect();
   const availW = Math.max(150, stageW - 92);
   const maxH = Math.min(430, Math.max(228, window.innerHeight * 0.42));
-  const h = Math.min(maxH, availW / art.imageAspect);
-  const w = h * art.imageAspect;
+  const h = Math.min(maxH, availW / aspect);
+  const w = h * aspect;
   el.previewWindow.style.width = `${Math.round(w)}px`;
   el.previewWindow.style.height = `${Math.round(h)}px`;
 }
@@ -766,29 +797,20 @@ async function loadDrawable(file) {
 }
 
 /**
- * Centre-crop the upload to the artwork's frame ratio, then export a
- * 1440 px (full) and 640 px (reflection thumbnail) JPEG — the same sizes
- * as the bundled open-access images.
+ * Keep the uploaded picture whole: no cropping to the stock ratio, only a
+ * proportional downscale so the long edge is at most 1440 px (full) and
+ * 640 px (reflection thumbnail). The frame follows the resulting aspect.
  */
-async function normalizeImageFile(file, aspect) {
+async function normalizeImageFile(file) {
   const src = await loadDrawable(file);
   const sw = src.width || src.naturalWidth;
   const sh = src.height || src.naturalHeight;
   if (!sw || !sh) throw new Error('Image has no dimensions');
 
-  let cw = sw;
-  let ch = sw / aspect;
-  if (ch > sh) {
-    ch = sh;
-    cw = sh * aspect;
-  }
-  const sx = (sw - cw) / 2;
-  const sy = (sh - ch) / 2;
-
   const exportAt = async (maxLong) => {
-    const scale = Math.min(1, maxLong / Math.max(cw, ch));
-    const w = Math.max(2, Math.round(cw * scale));
-    const h = Math.max(2, Math.round(ch * scale));
+    const scale = Math.min(1, maxLong / Math.max(sw, sh));
+    const w = Math.max(2, Math.round(sw * scale));
+    const h = Math.max(2, Math.round(sh * scale));
     const canvas = document.createElement('canvas');
     canvas.width = w;
     canvas.height = h;
@@ -798,7 +820,7 @@ async function normalizeImageFile(file, aspect) {
     ctx.imageSmoothingQuality = 'high';
     ctx.fillStyle = '#0b0504';
     ctx.fillRect(0, 0, w, h);
-    ctx.drawImage(src, sx, sy, cw, ch, 0, 0, w, h);
+    ctx.drawImage(src, 0, 0, sw, sh, 0, 0, w, h);
     const blob = await new Promise((resolve, reject) => {
       canvas.toBlob((b) => (b ? resolve(b) : reject(new Error('Image encoding failed'))), 'image/jpeg', 0.88);
     });
@@ -829,8 +851,7 @@ async function handleImageFile(file) {
   el.imageDrop.setAttribute('aria-busy', 'true');
   syncChrome();
   try {
-    const art = currentArt();
-    const result = await normalizeImageFile(file, art.imageAspect);
+    const result = await normalizeImageFile(file);
     const previous = state.draftImage;
     state.draftImage = {
       ...result,
@@ -846,7 +867,7 @@ async function handleImageFile(file) {
     }
     renderPreviewImage();
     syncChrome();
-    showToast('图像已更新，保存后同步到首页');
+    showToast(`图像已更新，画框按 ${formatRatio(result.width / result.height)} 自适应，保存后同步到首页`);
   } catch (err) {
     console.error('[AURÉLIA admin] Traitement de l’image impossible :', err);
     showToast('无法读取该图片，请更换文件后重试', 'error');

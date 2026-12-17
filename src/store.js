@@ -162,13 +162,75 @@ export async function clearOverrides() {
 }
 
 /* ------------------------------------------------------------------ */
+/*  Frame fitting (uploaded images reshape the gilded frame)           */
+/* ------------------------------------------------------------------ */
+
+/**
+ * Vertical clearance of the picture wall in world metres: from the top of
+ * the dado rail to the bottom of the frieze. Every frame (mouldings + crest
+ * excluded, like the original hanging) must stay inside this band.
+ */
+export const FRAME_SLOT = Object.freeze({ top: 5.34, bottom: 1.42 });
+
+/** Remember an artwork's original hanging box before any override refits it. */
+function frameBase(art) {
+  if (!art._frameBase) {
+    art._frameBase = {
+      aspect: art.imageAspect,
+      outerW: art.position.w + 2 * art.frameWidth,
+      y: art.position.y,
+      fw: art.frameWidth,
+    };
+  }
+  return art._frameBase;
+}
+
+/**
+ * Fit a frame for an image of `aspect` (width / height) into the artwork's bay.
+ *
+ * - The frame is never wider than the original one, so it cannot collide
+ *   with the pilasters on either side.
+ * - It is never taller than the dado-to-frieze band, so a tall portrait in a
+ *   landscape bay shrinks in width instead of hitting the cornice.
+ * - The moulding width stays constant; inside it the canvas takes the exact
+ *   aspect of the image, so nothing is cropped or stretched.
+ *
+ * With the artwork's original aspect the result reproduces the default
+ * hanging exactly, which keeps the stock gallery pixel-identical.
+ */
+export function fitFrameToAspect(art, aspect) {
+  const base = frameBase(art);
+  const a = Number.isFinite(aspect) && aspect > 0 ? aspect : base.aspect;
+  const fw = base.fw;
+  const maxCanvasW = Math.max(0.4, base.outerW - 2 * fw);
+  const maxCanvasH = Math.max(0.4, FRAME_SLOT.top - FRAME_SLOT.bottom - 2 * fw);
+  const w = Math.min(maxCanvasW, maxCanvasH * a);
+  const h = w / a;
+  const half = h / 2 + fw;
+  let y = base.y;
+  if (y + half > FRAME_SLOT.top) y = FRAME_SLOT.top - half;
+  if (y - half < FRAME_SLOT.bottom) y = FRAME_SLOT.bottom + half;
+  return { aspect: a, w, h, y, fw, outerW: w + 2 * fw, outerH: h + 2 * fw };
+}
+
+/** Apply a fitted layout onto the live artwork entry before the 3D scene builds. */
+export function applyFrameAspect(art, aspect) {
+  const fit = fitFrameToAspect(art, aspect);
+  art.imageAspect = fit.aspect;
+  art.position.w = fit.w;
+  art.position.y = fit.y;
+  return fit;
+}
+
+/* ------------------------------------------------------------------ */
 /*  Homepage integration                                               */
 /* ------------------------------------------------------------------ */
 
 /**
  * Apply every saved override onto the in-memory artwork list.
  * Uploaded image Blobs are exposed through object URLs for the WebGL
- * texture loader and the DOM <img> elements.
+ * texture loader and the DOM <img> elements; their real aspect ratio
+ * replaces the stock one so the frame is rebuilt to match the picture.
  */
 export async function applyStoredOverrides(list) {
   const records = await loadAllOverrides();
@@ -185,6 +247,8 @@ export async function applyStoredOverrides(list) {
     if (img && typeof Blob !== 'undefined' && img.full instanceof Blob) {
       art.image = URL.createObjectURL(img.full);
       art.thumb = URL.createObjectURL(img.thumb instanceof Blob ? img.thumb : img.full);
+      const aspect = img.width > 0 && img.height > 0 ? img.width / img.height : null;
+      if (aspect) applyFrameAspect(art, aspect);
       touched = true;
     }
     if (touched) applied++;
