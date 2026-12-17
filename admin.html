@@ -1,0 +1,478 @@
+<!doctype html>
+<html lang="zh-CN">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <meta name="theme-color" content="#120606" />
+    <meta name="robots" content="noindex, nofollow" />
+    <meta
+      name="description"
+      content="AURÉLIA 馆藏信息管理：编辑首页每幅艺术品的图像与文字，并实时预览与保存到本地。"
+    />
+    <title>AURÉLIA — Atelier d’administration · 馆藏信息管理</title>
+    <link
+      rel="icon"
+      href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 48 48'%3E%3Crect width='48' height='48' rx='8' fill='%23180a09'/%3E%3Ccircle cx='24' cy='24' r='18' fill='none' stroke='%23d4a352' stroke-width='1.5'/%3E%3Cpath d='M24 11 32 34M24 11 16 34M19 27h10' fill='none' stroke='%23f0cf8c' stroke-width='2'/%3E%3C/svg%3E"
+    />
+  </head>
+  <body class="admin-body">
+    <!-- Inline ornament sprite shared with the artwork frame preview -->
+    <svg width="0" height="0" style="position: absolute" aria-hidden="true">
+      <defs>
+        <linearGradient id="goldGrad" x1="0" y1="0" x2="1" y2="1">
+          <stop offset="0" stop-color="#fbe7b0" />
+          <stop offset="0.24" stop-color="#d8a856" />
+          <stop offset="0.5" stop-color="#8e6025" />
+          <stop offset="0.76" stop-color="#f1d18d" />
+          <stop offset="1" stop-color="#a57531" />
+        </linearGradient>
+        <linearGradient id="goldLight" x1="0" y1="0" x2="0" y2="1">
+          <stop offset="0" stop-color="#fff1c9" />
+          <stop offset="0.5" stop-color="#e2b666" />
+          <stop offset="1" stop-color="#9b6b2d" />
+        </linearGradient>
+        <symbol id="orn-corner" viewBox="0 0 100 100">
+          <path
+            d="M4 96 C4 64 14 36 38 20 C34 36 40 46 52 48 C58 40 52 32 44 36 C50 22 70 14 96 4 C74 24 66 42 62 58 C78 52 86 40 82 28 C96 46 90 66 76 73 C68 64 58 68 58 80 C58 90 46 96 34 92 C22 90 14 86 4 96 Z"
+            fill="url(#goldGrad)"
+            stroke="#3d260c"
+            stroke-width="1.4"
+            stroke-linejoin="round"
+          />
+          <path
+            d="M20 80 C34 72 44 75 52 62"
+            fill="none"
+            stroke="#fff3cd"
+            stroke-width="1.5"
+            stroke-linecap="round"
+            opacity="0.6"
+          />
+          <circle cx="66" cy="63" r="5.5" fill="url(#goldLight)" stroke="#3d260c" stroke-width="1.2" />
+        </symbol>
+      </defs>
+    </svg>
+
+    <div class="admin" id="admin">
+      <h1 class="adm-sr-only">AURÉLIA 馆藏信息管理</h1>
+
+      <!-- ============================== TOP BAR ============================== -->
+      <header class="adm-top">
+        <div class="adm-brand">
+          <svg class="adm-brand__mark" viewBox="0 0 48 48" aria-hidden="true">
+            <circle cx="24" cy="24" r="21" fill="none" stroke="currentColor" stroke-width="1" />
+            <circle cx="24" cy="24" r="17.5" fill="none" stroke="currentColor" stroke-width="0.6" opacity="0.55" />
+            <path d="M24 9 33 36M24 9 15 36M18.8 27.4h10.4" fill="none" stroke="currentColor" stroke-width="1.4" />
+          </svg>
+          <div class="adm-brand__text">
+            <span class="adm-brand__name">AURÉLIA</span>
+            <span class="adm-brand__sub">Atelier d’administration <i>·</i> 馆藏信息管理</span>
+          </div>
+          <span class="adm-brand__tag">Espace privé</span>
+        </div>
+
+        <div class="adm-top__right">
+          <span class="adm-chip" id="storageChip" title="修改只保存在当前浏览器的 IndexedDB 中，未接入数据库">
+            <i aria-hidden="true"></i>
+            <span>本地存储 · Sans base de données</span>
+          </span>
+          <span class="adm-state" id="draftState" aria-live="polite">已保存</span>
+          <button class="adm-btn adm-btn--gold" id="saveBtn" type="button" disabled>
+            <svg viewBox="0 0 24 24" aria-hidden="true">
+              <path
+                d="M5 4h11l3 3v13H5zM8 4v5h7V4M8 20v-6h8v6"
+                fill="none"
+                stroke="currentColor"
+                stroke-width="1.5"
+                stroke-linejoin="round"
+              />
+            </svg>
+            <span>保存修改</span>
+            <kbd>Ctrl S</kbd>
+          </button>
+        </div>
+      </header>
+
+      <div class="adm-shell">
+        <!-- ============================== MODULES ============================== -->
+        <aside class="adm-side" aria-label="艺术品模块列表">
+          <div class="adm-side__head">
+            <span class="adm-eyebrow">Modules</span>
+            <h2 class="adm-side__title">艺术品模块 <small>05</small></h2>
+            <p class="adm-side__hint">选择要编辑的馆藏作品，每幅作品对应首页的一个模块。</p>
+          </div>
+
+          <div class="adm-list" id="moduleList" role="tablist" aria-label="选择要编辑的艺术品" aria-orientation="vertical"></div>
+
+          <div class="adm-side__foot">
+            <span class="adm-eyebrow">Stockage local</span>
+            <p>修改仅保存在当前浏览器中，保存后同步到首页展示；暂未接入数据库。</p>
+            <button class="adm-linkbtn" id="resetAllBtn" type="button">恢复全部默认信息</button>
+          </div>
+        </aside>
+
+        <!-- ============================== LIVE PREVIEW ============================== -->
+        <main class="adm-main" aria-label="作品信息实时预览">
+          <div class="adm-main__head">
+            <div>
+              <span class="adm-eyebrow">Aperçu en direct</span>
+              <h2 class="adm-main__title">实时预览 <small>首页作品信息样式</small></h2>
+            </div>
+            <span class="adm-main__badge" id="previewBadge">N° 01 / 05</span>
+          </div>
+
+          <div class="adm-main__scroll" id="previewScroll">
+            <article class="adm-preview" id="previewCard" aria-label="作品信息预览">
+              <div class="adm-preview__glow" aria-hidden="true"></div>
+              <div class="adm-preview__watermark" id="previewWatermark" aria-hidden="true">01</div>
+
+              <section class="adm-preview__stage" id="previewStage" aria-label="画框与图像预览">
+                <div class="art-frame adm-frame" id="previewFrame">
+                  <svg class="art-frame__crest" viewBox="0 0 260 100" aria-hidden="true">
+                    <path
+                      d="M130 68 C116 44 94 25 66 25 C42 25 28 40 35 54 C41 64 57 62 57 50 C57 42 46 42 46 50"
+                      fill="none"
+                      stroke="url(#goldGrad)"
+                      stroke-width="10"
+                      stroke-linecap="round"
+                    />
+                    <path
+                      d="M130 68 C144 44 166 25 194 25 C218 25 232 40 225 54 C219 64 203 62 203 50 C203 42 214 42 214 50"
+                      fill="none"
+                      stroke="url(#goldGrad)"
+                      stroke-width="10"
+                      stroke-linecap="round"
+                    />
+                    <path d="M95 58 C84 40 72 32 58 34 C70 37 78 45 82 57 Z" fill="url(#goldLight)" stroke="#3d260c" stroke-width="1.2" />
+                    <path d="M165 58 C176 40 188 32 202 34 C190 37 182 45 178 57 Z" fill="url(#goldLight)" stroke="#3d260c" stroke-width="1.2" />
+                    <ellipse cx="130" cy="44" rx="22" ry="29" fill="url(#goldGrad)" stroke="#3d260c" stroke-width="2.2" />
+                    <ellipse cx="130" cy="44" rx="12" ry="18" fill="#30130f" stroke="#f3d895" stroke-width="2" />
+                    <path d="M130 7 C137 18 137 28 130 35 C123 28 123 18 130 7 Z" fill="url(#goldLight)" stroke="#3d260c" stroke-width="1.4" />
+                    <circle cx="62" cy="30" r="5" fill="url(#goldLight)" stroke="#3d260c" stroke-width="1.2" />
+                    <circle cx="198" cy="30" r="5" fill="url(#goldLight)" stroke="#3d260c" stroke-width="1.2" />
+                  </svg>
+
+                  <div class="art-frame__bead"></div>
+                  <div class="art-frame__channel">
+                    <div class="art-frame__window" id="previewWindow">
+                      <img id="previewImage" src="./artworks/sargent.jpg" alt="" draggable="false" />
+                      <span class="art-frame__glare" aria-hidden="true"></span>
+                    </div>
+                  </div>
+                  <div class="art-frame__bauble" aria-hidden="true"></div>
+
+                  <svg class="orn orn--tl" aria-hidden="true"><use href="#orn-corner" /></svg>
+                  <svg class="orn orn--tr" aria-hidden="true"><use href="#orn-corner" /></svg>
+                  <svg class="orn orn--bl" aria-hidden="true"><use href="#orn-corner" /></svg>
+                  <svg class="orn orn--br" aria-hidden="true"><use href="#orn-corner" /></svg>
+                </div>
+
+                <div class="art-reflection adm-reflection" aria-hidden="true">
+                  <img id="previewReflection" src="./artworks/sargent-thumb.jpg" alt="" />
+                </div>
+
+                <div class="detail__stage-note adm-stage-note">
+                  <span class="eyebrow">Salle d’Honneur</span>
+                  <span class="hairline"></span>
+                  <span class="eyebrow" id="previewStageNote"></span>
+                </div>
+              </section>
+
+              <section class="adm-preview__essay">
+                <div class="detail__eyebrow">
+                  <span id="previewNum">N° 01</span>
+                  <span class="rule"></span>
+                  <span>Chef-d’œuvre</span>
+                </div>
+
+                <div class="detail__title-fr" id="previewTitleFr"></div>
+                <div class="detail__title-zh" id="previewTitleZh"></div>
+
+                <p class="detail__artist">
+                  <span id="previewArtist"></span>
+                  <span class="sep">·</span>
+                  <span id="previewArtistLife"></span>
+                </p>
+
+                <p class="detail__tagline" id="previewTagline"></p>
+
+                <div class="detail__prose">
+                  <p class="lead" id="previewLead"></p>
+                  <div id="previewBody"></div>
+                </div>
+
+                <blockquote class="detail__quote" id="previewQuote"></blockquote>
+
+                <div class="detail__details" id="previewDetails"></div>
+
+                <dl class="detail__meta" id="previewMeta"></dl>
+
+                <footer class="detail__credit adm-preview__credit">
+                  <span id="previewCredit"></span>
+                </footer>
+              </section>
+            </article>
+          </div>
+        </main>
+
+        <!-- ============================== EDITOR ============================== -->
+        <aside class="adm-edit" aria-label="作品信息编辑面板">
+          <div class="adm-edit__head">
+            <div>
+              <span class="adm-eyebrow">Édition</span>
+              <h2 class="adm-edit__title">编辑 <small id="editModuleName">N° 01</small></h2>
+            </div>
+            <span class="adm-edit__dirty" id="editDirty" hidden>未保存</span>
+          </div>
+
+          <form class="adm-form" id="editForm" novalidate autocomplete="off">
+            <!-- 01 · Image -->
+            <section class="adm-sec">
+              <header class="adm-sec__head">
+                <span class="adm-sec__num">01</span>
+                <h3 class="adm-sec__title">作品图像</h3>
+                <span class="adm-sec__fr">Image</span>
+              </header>
+
+              <div class="adm-image">
+                <button
+                  type="button"
+                  class="adm-image__drop"
+                  id="imageDrop"
+                  aria-label="更换作品图像：点击选择或拖拽图片"
+                >
+                  <span class="adm-image__frame">
+                    <img id="imgThumb" src="./artworks/sargent-thumb.jpg" alt="" draggable="false" />
+                  </span>
+                  <span class="adm-image__overlay" aria-hidden="true">
+                    <svg viewBox="0 0 24 24">
+                      <path
+                        d="M4 16.5V19h15v-2.5M12 4v10.5M8 8.5 12 4.5l4 4"
+                        fill="none"
+                        stroke="currentColor"
+                        stroke-width="1.4"
+                        stroke-linecap="round"
+                        stroke-linejoin="round"
+                      />
+                    </svg>
+                    <span class="adm-image__overlay-main">点击或拖拽更换图像</span>
+                    <span class="adm-image__overlay-sub">JPG · PNG · WebP</span>
+                  </span>
+                  <span class="adm-image__busy" aria-hidden="true">正在处理图像…</span>
+                </button>
+
+                <div class="adm-image__side">
+                  <span class="adm-image__label">当前图像</span>
+                  <p class="adm-image__meta" id="imgMeta">默认图像</p>
+                  <p class="adm-image__fit" id="imgFit" hidden></p>
+                  <p class="adm-hint">上传后保留图片原始比例，长边压缩至 1440 px 以内；画框会按图片宽高比自动调整大小，保存后同步到 3D 展厅与作品页。</p>
+                  <button type="button" class="adm-linkbtn" id="resetImageBtn" disabled>恢复默认图像</button>
+                </div>
+              </div>
+              <input type="file" id="imageInput" accept="image/jpeg,image/png,image/webp,image/avif" hidden />
+            </section>
+
+            <!-- 02 · Titles & artist -->
+            <section class="adm-sec">
+              <header class="adm-sec__head">
+                <span class="adm-sec__num">02</span>
+                <h3 class="adm-sec__title">标题与作者</h3>
+                <span class="adm-sec__fr">Titre &amp; artiste</span>
+              </header>
+
+              <label class="adm-field">
+                <span class="adm-field__label"><span>中文标题 <em class="adm-req">*</em></span><small>首页标题 · Titre ZH</small></span>
+                <input data-field="titleZh" type="text" maxlength="48" required placeholder="例如：X 夫人" />
+              </label>
+
+              <label class="adm-field">
+                <span class="adm-field__label"><span>原文标题 <em class="adm-req">*</em></span><small>展签与作品页 · Titre original</small></span>
+                <input data-field="title" type="text" maxlength="96" required placeholder="Madame X (Virginie Amélie Avegno Gautreau)" />
+              </label>
+
+              <div class="adm-row">
+                <label class="adm-field">
+                  <span class="adm-field__label"><span>艺术家 <em class="adm-req">*</em></span><small>Artiste</small></span>
+                  <input data-field="artist" type="text" maxlength="70" required placeholder="John Singer Sargent" />
+                </label>
+                <label class="adm-field">
+                  <span class="adm-field__label"><span>艺术家（中文） <em class="adm-req">*</em></span><small>Artiste ZH</small></span>
+                  <input data-field="artistZh" type="text" maxlength="40" required placeholder="约翰·辛格·萨金特" />
+                </label>
+              </div>
+
+              <div class="adm-row">
+                <label class="adm-field">
+                  <span class="adm-field__label"><span>国籍 / 生卒 <em class="adm-req">*</em></span><small>Vie</small></span>
+                  <input data-field="artistLife" type="text" maxlength="40" required placeholder="美国，1856–1925" />
+                </label>
+                <label class="adm-field">
+                  <span class="adm-field__label"><span>年代 <em class="adm-req">*</em></span><small>首页与展签 · Date</small></span>
+                  <input data-field="date" type="text" maxlength="30" required placeholder="1883–84" />
+                </label>
+              </div>
+
+              <label class="adm-field">
+                <span class="adm-field__label"><span>年份 <em class="adm-req">*</em></span><small>作品页元数据 · Année</small></span>
+                <input data-field="year" type="text" maxlength="30" required placeholder="1883–1884" />
+              </label>
+            </section>
+
+            <!-- 03 · Medium & dimensions -->
+            <section class="adm-sec">
+              <header class="adm-sec__head">
+                <span class="adm-sec__num">03</span>
+                <h3 class="adm-sec__title">材质与尺寸</h3>
+                <span class="adm-sec__fr">Technique &amp; dimensions</span>
+              </header>
+
+              <div class="adm-row">
+                <label class="adm-field">
+                  <span class="adm-field__label"><span>材质（原文） <em class="adm-req">*</em></span><small>Technique</small></span>
+                  <input data-field="medium" type="text" maxlength="60" required placeholder="Oil on canvas" />
+                </label>
+                <label class="adm-field">
+                  <span class="adm-field__label"><span>材质（中文） <em class="adm-req">*</em></span><small>Technique ZH</small></span>
+                  <input data-field="mediumZh" type="text" maxlength="36" required placeholder="布面油画" />
+                </label>
+              </div>
+
+              <div class="adm-row">
+                <label class="adm-field">
+                  <span class="adm-field__label"><span>尺寸 <em class="adm-req">*</em></span><small>作品页元数据</small></span>
+                  <input data-field="dimensions" type="text" maxlength="44" required placeholder="208.6 × 109.9 cm" />
+                </label>
+                <label class="adm-field">
+                  <span class="adm-field__label"><span>尺寸（展签） <em class="adm-req">*</em></span><small>3D 展签 · 小数用逗号</small></span>
+                  <input data-field="dimensionsShort" type="text" maxlength="44" required placeholder="208,6 × 109,9 cm" />
+                </label>
+              </div>
+            </section>
+
+            <!-- 04 · Editorial copy -->
+            <section class="adm-sec">
+              <header class="adm-sec__head">
+                <span class="adm-sec__num">04</span>
+                <h3 class="adm-sec__title">展陈文案</h3>
+                <span class="adm-sec__fr">Textes</span>
+              </header>
+
+              <label class="adm-field">
+                <span class="adm-field__label"><span>一句话导语 <em class="adm-req">*</em></span><small>首页与作品页 · Accroche</small></span>
+                <input data-field="tagline" type="text" maxlength="80" required placeholder="一袭黑缎，让整个巴黎屏住呼吸。" />
+              </label>
+
+              <label class="adm-field">
+                <span class="adm-field__label"><span>导语 <em class="adm-req">*</em></span><small>作品页首段 · Chapeau</small></span>
+                <textarea data-field="lead" rows="3" maxlength="360" required></textarea>
+              </label>
+
+              <label class="adm-field">
+                <span class="adm-field__label"><span>正文第一段 <em class="adm-req">*</em></span><small>作品页 · Paragraphe 1</small></span>
+                <textarea data-field="body.0" rows="4" maxlength="800" required></textarea>
+              </label>
+
+              <label class="adm-field">
+                <span class="adm-field__label"><span>正文第二段 <em class="adm-req">*</em></span><small>作品页 · Paragraphe 2</small></span>
+                <textarea data-field="body.1" rows="4" maxlength="800" required></textarea>
+              </label>
+
+              <label class="adm-field">
+                <span class="adm-field__label"><span>引语 <em class="adm-req">*</em></span><small>作品页 · Citation</small></span>
+                <textarea data-field="quote" rows="2" maxlength="180" required></textarea>
+              </label>
+            </section>
+
+            <!-- 05 · Detail cards -->
+            <section class="adm-sec">
+              <header class="adm-sec__head">
+                <span class="adm-sec__num">05</span>
+                <h3 class="adm-sec__title">细节卡片</h3>
+                <span class="adm-sec__fr">Détails · 3 cartes</span>
+              </header>
+
+              <div class="adm-detail-card">
+                <span class="adm-detail-card__label">细节 01</span>
+                <label class="adm-field">
+                  <span class="adm-field__label"><span>小标题 <em class="adm-req">*</em></span><small>Titre</small></span>
+                  <input data-field="details.0.k" type="text" maxlength="20" required />
+                </label>
+                <label class="adm-field">
+                  <span class="adm-field__label"><span>说明 <em class="adm-req">*</em></span><small>Texte</small></span>
+                  <textarea data-field="details.0.v" rows="2" maxlength="100" required></textarea>
+                </label>
+              </div>
+
+              <div class="adm-detail-card">
+                <span class="adm-detail-card__label">细节 02</span>
+                <label class="adm-field">
+                  <span class="adm-field__label"><span>小标题 <em class="adm-req">*</em></span><small>Titre</small></span>
+                  <input data-field="details.1.k" type="text" maxlength="20" required />
+                </label>
+                <label class="adm-field">
+                  <span class="adm-field__label"><span>说明 <em class="adm-req">*</em></span><small>Texte</small></span>
+                  <textarea data-field="details.1.v" rows="2" maxlength="100" required></textarea>
+                </label>
+              </div>
+
+              <div class="adm-detail-card">
+                <span class="adm-detail-card__label">细节 03</span>
+                <label class="adm-field">
+                  <span class="adm-field__label"><span>小标题 <em class="adm-req">*</em></span><small>Titre</small></span>
+                  <input data-field="details.2.k" type="text" maxlength="20" required />
+                </label>
+                <label class="adm-field">
+                  <span class="adm-field__label"><span>说明 <em class="adm-req">*</em></span><small>Texte</small></span>
+                  <textarea data-field="details.2.v" rows="2" maxlength="100" required></textarea>
+                </label>
+              </div>
+            </section>
+
+            <!-- 06 · Source -->
+            <section class="adm-sec">
+              <header class="adm-sec__head">
+                <span class="adm-sec__num">06</span>
+                <h3 class="adm-sec__title">来源与链接</h3>
+                <span class="adm-sec__fr">Crédits</span>
+              </header>
+
+              <label class="adm-field">
+                <span class="adm-field__label"><span>来源说明 <em class="adm-req">*</em></span><small>作品页来源行 · Crédit</small></span>
+                <textarea data-field="credit" rows="2" maxlength="260" required></textarea>
+              </label>
+
+              <label class="adm-field">
+                <span class="adm-field__label"><span>馆藏链接</span><small>选填 · 需 http(s):// 开头</small></span>
+                <input data-field="metUrl" type="url" maxlength="240" inputmode="url" placeholder="https://www.metmuseum.org/art/collection/search/…" />
+              </label>
+            </section>
+          </form>
+
+          <footer class="adm-edit__foot">
+            <span class="adm-edit__status" id="editStatus">当前为默认信息</span>
+            <div class="adm-edit__actions">
+              <button class="adm-btn adm-btn--ghost adm-btn--small" id="undoBtn" type="button" disabled>撤销更改</button>
+              <button class="adm-btn adm-btn--outline-danger adm-btn--small" id="resetBtn" type="button">恢复默认</button>
+            </div>
+          </footer>
+        </aside>
+      </div>
+    </div>
+
+    <div class="adm-toast" id="admToast" role="status" aria-live="polite"></div>
+
+    <dialog class="adm-dialog" id="admDialog" aria-labelledby="admDialogTitle">
+      <div class="adm-dialog__card">
+        <span class="adm-eyebrow" id="admDialogKicker">Confirmation</span>
+        <h2 class="adm-dialog__title" id="admDialogTitle"></h2>
+        <p class="adm-dialog__msg" id="admDialogMsg"></p>
+        <div class="adm-dialog__actions" id="admDialogActions"></div>
+      </div>
+    </dialog>
+
+    <noscript>
+      <div class="adm-noscript">请启用 JavaScript 以使用馆藏信息管理页面。</div>
+    </noscript>
+
+    <script type="module" src="/src/admin.js"></script>
+  </body>
+</html>
