@@ -25,6 +25,37 @@ const wait = (ms) => new Promise((res) => setTimeout(res, ms));
 const pageTitle = 'AURÉLIA — Musée des Beaux-Arts · Galerie Dorée';
 
 /* ------------------------------------------------------------------ */
+/*  Site modules (left navigation)                                     */
+/* ------------------------------------------------------------------ */
+const modules = [
+  {
+    id: 'gallery',
+    kind: 'gallery',
+    num: '00',
+    zh: '展厅总览',
+    fr: 'Galerie Dorée',
+    sub: 'Salle d’Honneur · I',
+  },
+  ...artworks.map((art, i) => ({
+    id: `art-${i}`,
+    kind: 'art',
+    index: i,
+    num: pad2(i + 1),
+    zh: art.titleZh,
+    fr: art.title.replace(/\s*\([^)]*\)\s*$/, ''),
+    sub: `${art.artist} · ${art.date}`,
+  })),
+  {
+    id: 'visit',
+    kind: 'visit',
+    num: pad2(artworks.length + 1),
+    zh: '参观信息',
+    fr: 'Votre visite',
+    sub: 'Horaires · Accès · Tarifs',
+  },
+];
+
+/* ------------------------------------------------------------------ */
 /*  Element refs                                                       */
 /* ------------------------------------------------------------------ */
 const el = {
@@ -34,7 +65,15 @@ const el = {
   loaderLabel: $('#loaderLabel'),
 
   stageWrap: $('#stageWrap'),
+  app: $('#app'),
   siteHeader: $('#siteHeader'),
+
+  navToggle: $('#navToggle'),
+  navBackdrop: $('#navBackdrop'),
+  moduleNav: $('#moduleNav'),
+  navList: $('#navList'),
+  navCurrentZh: $('#navCurrentZh'),
+  navCurrentFr: $('#navCurrentFr'),
   hero: $('#heroCopy'),
   heroIndex: $('#heroIndex'),
   heroTitle: $('#heroTitle'),
@@ -102,6 +141,7 @@ let activeIndex = 0;
 let hoveredIndex = -1;
 let currentDetail = null;
 let infoOpen = false;
+let navOpen = false;
 let revealed = false;
 let pausedTimer = null;
 let enterTimer = null;
@@ -176,7 +216,7 @@ function refreshCursor() {
 }
 
 function recalcCursorMode() {
-  const onUi = infoOpen || currentDetail !== null;
+  const onUi = infoOpen || currentDetail !== null || navOpen;
   let art = hoveredIndex >= 0 && !onUi;
   let link = false;
   if (!art) {
@@ -303,7 +343,7 @@ function positionTooltip(anchor) {
 function onGalleryProgress({ percent }) {
   el.railFill.style.width = `${percent}%`;
   el.railPercent.textContent = pad2(percent);
-  const hideCue = percent > 3 || currentDetail !== null || infoOpen;
+  const hideCue = percent > 3 || currentDetail !== null || infoOpen || navOpen;
   el.scrollCue.classList.toggle('is-hidden', hideCue);
 }
 
@@ -320,30 +360,42 @@ function showToast(message) {
 /* ------------------------------------------------------------------ */
 /*  Visitor information drawer                                         */
 /* ------------------------------------------------------------------ */
-function openInfo() {
+function syncGalleryBlocked() {
+  gallery?.setBlocked(infoOpen || navOpen);
+}
+
+function openInfo({ push = true } = {}) {
   if (infoOpen) return;
   infoOpen = true;
   el.infoBackdrop.classList.add('is-open');
   el.infoDrawer.classList.add('is-open');
   el.infoDrawer.setAttribute('aria-hidden', 'false');
   document.body.classList.add('info-open');
-  gallery?.setBlocked(true);
+  syncGalleryBlocked();
   el.scrollCue.classList.add('is-hidden');
+  if (push && window.location.hash !== '#/visite') {
+    window.history.pushState({ view: 'visit' }, '', '#/visite');
+  }
+  updateNavState();
   recalcCursorMode();
 }
 
-function closeInfo() {
+function closeInfo({ push = true } = {}) {
   if (!infoOpen) return;
   infoOpen = false;
   el.infoBackdrop.classList.remove('is-open');
   el.infoDrawer.classList.remove('is-open');
   el.infoDrawer.setAttribute('aria-hidden', 'true');
   document.body.classList.remove('info-open');
-  gallery?.setBlocked(false);
+  syncGalleryBlocked();
   if (currentDetail === null) {
     const pct = gallery?._lastPercent ?? 0;
-    el.scrollCue.classList.toggle('is-hidden', pct > 3);
+    el.scrollCue.classList.toggle('is-hidden', pct > 3 || navOpen);
   }
+  if (push && window.location.hash === '#/visite') {
+    window.history.pushState({ view: 'gallery' }, '', '#/galerie');
+  }
+  updateNavState();
   recalcCursorMode();
 }
 
@@ -357,6 +409,7 @@ function parseRoute() {
     const idx = artworks.findIndex((a) => a.slug === m[1]);
     if (idx >= 0) return { view: 'detail', index: idx };
   }
+  if (/^#\/visite\/?$/.test(h)) return { view: 'visit' };
   return { view: 'gallery' };
 }
 
@@ -446,7 +499,7 @@ function triggerDetailAnimation() {
 function openDetail(index, { push = true, initial = false } = {}) {
   const art = artworks[index];
   if (!art) return;
-  if (infoOpen) closeInfo();
+  if (infoOpen) closeInfo({ push: false });
 
   const alreadyOpen = currentDetail !== null;
   if (!alreadyOpen && !initial) detailTrigger = document.activeElement;
@@ -484,6 +537,7 @@ function openDetail(index, { push = true, initial = false } = {}) {
     if (window.location.hash !== url) window.history.pushState({ view: 'detail', index }, '', url);
   }
   document.title = `${art.titleZh} · ${art.title} — AURÉLIA`;
+  updateNavState();
   recalcCursorMode();
 }
 
@@ -512,6 +566,7 @@ function closeDetail({ push = true } = {}) {
     if (wasFromGallery && document.contains(detailTrigger)) detailTrigger.focus({ preventScroll: true });
     detailTrigger = null;
   }, 60);
+  updateNavState();
   recalcCursorMode();
 }
 
@@ -525,10 +580,16 @@ function goPrevNext(dir) {
 function syncRouteFromLocation() {
   const route = parseRoute();
   if (route.view === 'detail') {
+    if (infoOpen) closeInfo({ push: false });
     if (currentDetail !== route.index) openDetail(route.index, { push: false });
-  } else if (currentDetail !== null) {
-    closeDetail({ push: false });
+  } else if (route.view === 'visit') {
+    if (currentDetail !== null) closeDetail({ push: false });
+    if (!infoOpen) openInfo({ push: false });
+  } else {
+    if (currentDetail !== null) closeDetail({ push: false });
+    if (infoOpen) closeInfo({ push: false });
   }
+  updateNavState();
 }
 
 /* Detail frame tilt + glare following the pointer */
@@ -559,14 +620,180 @@ function initFrameTilt() {
 }
 
 /* ------------------------------------------------------------------ */
+/*  Module navigation (left drawer)                                    */
+/* ------------------------------------------------------------------ */
+function currentModuleId() {
+  if (infoOpen) return 'visit';
+  if (currentDetail !== null) return `art-${currentDetail}`;
+  return 'gallery';
+}
+
+function updateNavState() {
+  if (!el.navList) return;
+  const id = currentModuleId();
+  const mod = modules.find((m) => m.id === id) || modules[0];
+  el.navCurrentZh.textContent = mod.zh;
+  el.navCurrentFr.textContent = mod.fr;
+  $$('.module-item', el.navList).forEach((btn) => {
+    const on = btn.dataset.module === id;
+    btn.classList.toggle('is-current', on);
+    if (on) btn.setAttribute('aria-current', 'page');
+    else btn.removeAttribute('aria-current');
+  });
+}
+
+function buildNav() {
+  el.navList.innerHTML = '';
+  const frag = document.createDocumentFragment();
+
+  const addGroup = (fr, zh) => {
+    const g = document.createElement('div');
+    g.className = 'module-nav__group';
+    g.setAttribute('aria-hidden', 'true');
+    const span = document.createElement('span');
+    span.textContent = zh;
+    g.append(document.createTextNode(fr), span);
+    frag.appendChild(g);
+  };
+
+  modules.forEach((mod, i) => {
+    if (i === 1) addGroup('Chefs-d’œuvre', '馆藏杰作');
+    if (mod.kind === 'visit') addGroup('Votre visite', '参观服务');
+
+    const b = document.createElement('button');
+    b.type = 'button';
+    b.className = 'module-item interactive';
+    b.dataset.module = mod.id;
+
+    const num = document.createElement('span');
+    num.className = 'module-item__num';
+    num.textContent = mod.num;
+
+    const text = document.createElement('span');
+    text.className = 'module-item__text';
+    const zh = document.createElement('span');
+    zh.className = 'module-item__zh';
+    zh.textContent = mod.zh;
+    const sub = document.createElement('span');
+    sub.className = 'module-item__sub';
+    sub.textContent = mod.sub;
+    text.append(zh, sub);
+
+    const mark = document.createElement('span');
+    mark.className = 'module-item__mark';
+    mark.setAttribute('aria-hidden', 'true');
+    mark.innerHTML =
+      '<svg viewBox="0 0 24 24"><path d="M4 12h15M13 6l6 6-6 6" fill="none" stroke="currentColor" stroke-width="1.4" /></svg>';
+
+    b.append(num, text, mark);
+    b.addEventListener('click', () => navigateToModule(mod));
+    frag.appendChild(b);
+  });
+
+  el.navList.appendChild(frag);
+  updateNavState();
+}
+
+function setBackgroundInert(v) {
+  [el.app, el.detail, el.infoDrawer, el.infoBackdrop].forEach((node) => {
+    if (node) node.inert = v;
+  });
+}
+
+function openNav() {
+  if (navOpen) return;
+  navOpen = true;
+  el.moduleNav.inert = false;
+  el.moduleNav.classList.add('is-open');
+  el.moduleNav.setAttribute('aria-hidden', 'false');
+  el.navBackdrop.classList.add('is-open');
+  el.navToggle.classList.add('is-open');
+  el.navToggle.setAttribute('aria-expanded', 'true');
+  el.navToggle.setAttribute('aria-label', '关闭模块导航');
+  document.body.classList.add('nav-open');
+  setBackgroundInert(true);
+  syncGalleryBlocked();
+  el.scrollCue.classList.add('is-hidden');
+  updateNavState();
+  recalcCursorMode();
+  requestAnimationFrame(() => {
+    const target = $('.module-item.is-current', el.navList) || $('.module-item', el.navList);
+    if (target) target.focus({ preventScroll: true });
+  });
+}
+
+function closeNav({ restoreFocus = true } = {}) {
+  if (!navOpen) return;
+  navOpen = false;
+  el.moduleNav.classList.remove('is-open');
+  el.moduleNav.setAttribute('aria-hidden', 'true');
+  el.moduleNav.inert = true;
+  el.navBackdrop.classList.remove('is-open');
+  el.navToggle.classList.remove('is-open');
+  el.navToggle.setAttribute('aria-expanded', 'false');
+  el.navToggle.setAttribute('aria-label', '打开模块导航');
+  document.body.classList.remove('nav-open');
+  setBackgroundInert(false);
+  syncGalleryBlocked();
+  if (currentDetail === null) {
+    const pct = gallery?._lastPercent ?? 0;
+    el.scrollCue.classList.toggle('is-hidden', pct > 3 || infoOpen);
+  } else {
+    el.scrollCue.classList.add('is-hidden');
+  }
+  recalcCursorMode();
+  if (restoreFocus) el.navToggle.focus({ preventScroll: true });
+}
+
+function toggleNav() {
+  if (navOpen) closeNav();
+  else openNav();
+}
+
+function navigateToModule(mod) {
+  closeNav({ restoreFocus: false });
+  const focused = document.activeElement;
+  if (focused && typeof focused.blur === 'function' && focused !== document.body) focused.blur();
+
+  if (mod.kind === 'gallery') {
+    if (infoOpen) closeInfo({ push: false });
+    if (currentDetail !== null) closeDetail({ push: false });
+    if (gallery) gallery.jumpTo(0);
+    if (window.location.hash !== '#/galerie') {
+      window.history.pushState({ view: 'gallery' }, '', '#/galerie');
+    }
+    updateNavState();
+  } else if (mod.kind === 'art') {
+    if (infoOpen) closeInfo({ push: false });
+    const hopFromDetail = currentDetail !== null && currentDetail !== mod.index;
+    if (gallery) gallery.goToArtwork(mod.index);
+    openDetail(mod.index, { push: true });
+    if (hopFromDetail && gallery) {
+      // Wake the camera briefly so it dollies to the chosen frame behind the new page, then rest.
+      gallery.setPaused(false);
+      clearTimeout(pausedTimer);
+      pausedTimer = setTimeout(() => {
+        if (currentDetail !== null) gallery?.setPaused(true);
+      }, 1500);
+    }
+  } else if (mod.kind === 'visit') {
+    if (currentDetail !== null) closeDetail({ push: false });
+    openInfo({ push: true });
+  }
+}
+
+/* ------------------------------------------------------------------ */
 /*  Events                                                             */
 /* ------------------------------------------------------------------ */
 function initUIEvents() {
   el.heroOpen.addEventListener('click', () => openDetail(activeIndex, { push: true }));
 
-  el.visitBtn.addEventListener('click', openInfo);
-  el.infoClose.addEventListener('click', closeInfo);
-  el.infoBackdrop.addEventListener('click', closeInfo);
+  el.navToggle.addEventListener('click', toggleNav);
+  el.navBackdrop.addEventListener('click', () => closeNav());
+
+  el.visitBtn.addEventListener('click', () => openInfo());
+  el.infoClose.addEventListener('click', () => closeInfo());
+  el.infoBackdrop.addEventListener('click', () => closeInfo());
   el.reserveBtn.addEventListener('click', () => {
     showToast('演示模式：预约功能尚未接入真实票务系统。');
   });
@@ -597,6 +824,13 @@ function initUIEvents() {
   window.addEventListener('hashchange', syncRouteFromLocation);
 
   window.addEventListener('keydown', (e) => {
+    if (navOpen) {
+      if (e.key === 'Escape') {
+        closeNav();
+        e.preventDefault();
+      }
+      return;
+    }
     if (e.key === 'Escape') {
       if (infoOpen) {
         closeInfo();
@@ -667,6 +901,7 @@ function initUIEvents() {
 /* ------------------------------------------------------------------ */
 async function boot() {
   buildRail();
+  buildNav();
   initUIEvents();
   initCursor();
   initFrameTilt();
@@ -705,6 +940,8 @@ async function boot() {
   const route = parseRoute();
   if (route.view === 'detail') {
     openDetail(route.index, { push: false, initial: true });
+  } else if (route.view === 'visit') {
+    openInfo({ push: false });
   }
 
   clearInterval(loadFakeTimer);
