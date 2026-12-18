@@ -20,6 +20,7 @@ import {
   cloneText,
   normalizeText,
   pickText,
+  splitParagraphs,
   loadAllOverrides,
   saveOverride,
   deleteOverride,
@@ -49,19 +50,15 @@ const el = {
   previewWindow: $('#previewWindow'),
   previewImage: $('#previewImage'),
   previewReflection: $('#previewReflection'),
-  previewStageNote: $('#previewStageNote'),
   previewNum: $('#previewNum'),
-  previewTitleFr: $('#previewTitleFr'),
-  previewTitleZh: $('#previewTitleZh'),
-  previewArtist: $('#previewArtist'),
-  previewArtistLife: $('#previewArtistLife'),
+  previewTitle: $('#previewTitle'),
   previewTagline: $('#previewTagline'),
   previewLead: $('#previewLead'),
   previewBody: $('#previewBody'),
-  previewQuote: $('#previewQuote'),
-  previewDetails: $('#previewDetails'),
-  previewMeta: $('#previewMeta'),
-  previewCredit: $('#previewCredit'),
+  previewLink: $('#previewLink'),
+  previewLinkAnchor: $('#previewLinkAnchor'),
+  previewLinkName: $('#previewLinkName'),
+  previewLinkHost: $('#previewLinkHost'),
 
   editModuleName: $('#editModuleName'),
   editDirty: $('#editDirty'),
@@ -102,29 +99,10 @@ const state = {
 
 /** Required fields, in DOM order, used by save validation. */
 const REQUIRED_FIELDS = [
-  ['titleZh', '中文标题'],
-  ['title', '原文标题'],
-  ['artist', '艺术家'],
-  ['artistZh', '艺术家（中文）'],
-  ['artistLife', '国籍 / 生卒'],
-  ['date', '年代'],
-  ['year', '年份'],
-  ['medium', '材质（原文）'],
-  ['mediumZh', '材质（中文）'],
-  ['dimensions', '尺寸'],
-  ['dimensionsShort', '尺寸（展签）'],
+  ['title', '标题'],
   ['tagline', '一句话导语'],
   ['lead', '导语'],
-  ['body.0', '正文第一段'],
-  ['body.1', '正文第二段'],
-  ['quote', '引语'],
-  ['details.0.k', '细节一 · 小标题'],
-  ['details.0.v', '细节一 · 说明'],
-  ['details.1.k', '细节二 · 小标题'],
-  ['details.1.v', '细节二 · 说明'],
-  ['details.2.k', '细节三 · 小标题'],
-  ['details.2.v', '细节三 · 说明'],
-  ['credit', '来源说明'],
+  ['body', '正文'],
 ];
 
 const getPath = (obj, path) => path.split('.').reduce((cur, key) => (cur == null ? undefined : cur[key]), obj);
@@ -222,7 +200,7 @@ function loadDraft(index) {
   const art = artworks[index];
   const saved = state.records[art.slug];
   if (saved) hydrateRecord(saved);
-  state.draftText = saved && saved.text ? cloneText(saved.text) : pickText(art);
+  state.draftText = saved && saved.text ? normalizeText(saved.text) : pickText(art);
   state.draftImage = (saved && saved.image) || null;
   $$('.is-invalid', el.editForm).forEach((node) => {
     node.classList.remove('is-invalid');
@@ -244,7 +222,7 @@ function revokePendingDraft() {
 async function requestSelect(index) {
   if (index === state.current || state.saving || state.processingImage) return;
   if (currentDirty()) {
-    const name = (state.draftText.titleZh || artworks[state.current].titleZh || '').trim();
+    const name = (state.draftText.title || artworks[state.current].title || '').trim();
     const choice = await openDialog({
       kicker: 'Modifications non enregistrées',
       title: '切换作品前要保存吗？',
@@ -285,16 +263,23 @@ function validateText(text) {
   for (const [field, label] of REQUIRED_FIELDS) {
     if (!String(getPath(text, field) ?? '').trim()) errors.push({ field, label });
   }
-  const link = String(text.metUrl ?? '').trim();
-  if (link) {
+  const linkName = String(text.linkName ?? '').trim();
+  const linkUrl = String(text.linkUrl ?? '').trim();
+  if (linkUrl) {
     let ok = false;
     try {
-      const url = new URL(link);
+      const url = new URL(linkUrl);
       ok = url.protocol === 'http:' || url.protocol === 'https:';
     } catch {
       ok = false;
     }
-    if (!ok) errors.push({ field: 'metUrl', label: '馆藏链接（需以 http:// 或 https:// 开头）' });
+    if (!ok) {
+      errors.push({ field: 'linkUrl', label: '链接地址（需以 http:// 或 https:// 开头）' });
+    } else if (!linkName) {
+      errors.push({ field: 'linkName', label: '链接名称（填写链接地址后需同时填写链接名称）' });
+    }
+  } else if (linkName) {
+    errors.push({ field: 'linkUrl', label: '链接地址（填写链接名称后需同时填写链接地址）' });
   }
   return errors;
 }
@@ -341,7 +326,7 @@ async function saveCurrent() {
   state.saving = true;
   syncChrome();
   try {
-    const defaults = pickText(art);
+    const defaults = normalizeText(pickText(art));
     const textChanged = JSON.stringify(text) !== JSON.stringify(defaults);
     const record = { slug: art.slug, updatedAt: Date.now() };
     if (textChanged) record.text = text;
@@ -400,7 +385,7 @@ async function resetCurrent() {
     showToast('当前已是默认信息');
     return;
   }
-  const name = (state.draftText.titleZh || art.titleZh || '').trim();
+  const name = (state.draftText.title || art.title || '').trim();
   const choice = await openDialog({
     kicker: 'Réinitialiser',
     title: '恢复为默认信息？',
@@ -532,15 +517,13 @@ function refreshSidebar() {
     const rec = state.records[art.slug];
     if (rec) hydrateRecord(rec);
 
-    const live = isCurrent ? state.draftText : rec && rec.text ? rec.text : art;
-    const title = (live.titleZh || '').trim() || '未命名作品';
-    const artist = (live.artist || '').trim();
-    const date = (live.date || '').trim();
-    const sub = [artist, date].filter(Boolean).join(' · ');
+    const live = isCurrent ? state.draftText : rec && rec.text ? normalizeText(rec.text) : pickText(art);
+    const title = (live.title || '').trim() || '未命名作品';
+    const tagline = (live.tagline || '').trim();
 
     item.zh.textContent = title;
     item.zh.title = title;
-    item.sub.textContent = sub || '—';
+    item.sub.textContent = tagline || '—';
     item.btn.classList.toggle('is-active', isCurrent);
     item.btn.classList.toggle('has-custom', !!rec);
     item.btn.classList.toggle('is-dirty', isCurrent && currentDirty());
@@ -557,26 +540,30 @@ function refreshSidebar() {
     if (item.img.getAttribute('src') !== thumbSrc) item.img.src = thumbSrc;
   });
 
-  const liveTitle = (state.draftText.titleZh || artworks[state.current].titleZh || '').trim();
+  const liveTitle = (state.draftText.title || artworks[state.current].title || '').trim();
   el.editModuleName.textContent = `N° ${pad2(state.current + 1)} · ${liveTitle || '未命名作品'}`;
 }
 
 /* ------------------------------------------------------------------ */
 /*  Preview (mirrors the artwork page information layout)              */
 /* ------------------------------------------------------------------ */
-function appendMetaEntry(dl, label, value) {
-  const wrap = document.createElement('div');
-  const dt = document.createElement('dt');
-  dt.textContent = label;
-  const dd = document.createElement('dd');
-  String(value ?? '')
-    .split('\n')
-    .forEach((line, i) => {
-      if (i > 0) dd.appendChild(document.createElement('br'));
-      dd.appendChild(document.createTextNode(line));
-    });
-  wrap.append(dt, dd);
-  dl.appendChild(wrap);
+function safeHttpUrl(value) {
+  const raw = String(value ?? '').trim();
+  if (!raw) return '';
+  try {
+    const url = new URL(raw);
+    return url.protocol === 'http:' || url.protocol === 'https:' ? url.href : '';
+  } catch {
+    return '';
+  }
+}
+
+function linkHost(url) {
+  try {
+    return new URL(url).host.replace(/^www\./, '');
+  } catch {
+    return '';
+  }
 }
 
 function renderPreviewText() {
@@ -590,56 +577,32 @@ function renderPreviewText() {
   el.previewNum.textContent = `N° ${pad2(idx + 1)}`;
   el.previewBadge.textContent = `N° ${pad2(idx + 1)} / ${pad2(n)}`;
 
-  el.previewTitleFr.textContent = t.title;
-  el.previewTitleFr.hidden = !t.title.trim();
-  el.previewTitleZh.textContent = t.titleZh;
-  el.previewTitleZh.hidden = !t.titleZh.trim();
-  el.previewArtist.textContent = t.artist;
-  el.previewArtistLife.textContent = t.artistLife;
-  el.previewArtistLife.hidden = !t.artistLife.trim();
+  el.previewTitle.textContent = t.title;
+  el.previewTitle.hidden = !t.title.trim();
   el.previewTagline.textContent = t.tagline;
   el.previewTagline.hidden = !t.tagline.trim();
   el.previewLead.textContent = t.lead;
   el.previewLead.hidden = !t.lead.trim();
-  el.previewQuote.textContent = t.quote;
-  el.previewQuote.hidden = !t.quote.trim();
 
   el.previewBody.replaceChildren();
-  for (const paragraph of t.body) {
-    if (!paragraph.trim()) continue;
+  for (const paragraph of splitParagraphs(t.body)) {
     const p = document.createElement('p');
     p.textContent = paragraph;
     el.previewBody.appendChild(p);
   }
 
-  el.previewDetails.replaceChildren();
-  for (const detail of t.details) {
-    const card = document.createElement('div');
-    card.className = 'detail-detail';
-    const k = document.createElement('div');
-    k.className = 'detail-detail__k';
-    k.textContent = detail.k || '—';
-    const v = document.createElement('div');
-    v.className = 'detail-detail__v';
-    v.textContent = detail.v;
-    card.append(k, v);
-    el.previewDetails.appendChild(card);
+  // Extended link preview (visual only — the admin page holds no anchors)
+  const linkName = String(t.linkName || '').trim();
+  const linkUrlRaw = String(t.linkUrl || '').trim();
+  const linkUrl = safeHttpUrl(linkUrlRaw);
+  if (linkName || linkUrlRaw) {
+    el.previewLink.hidden = false;
+    el.previewLinkName.textContent = linkName || linkUrlRaw;
+    el.previewLinkHost.textContent = linkUrl ? linkHost(linkUrl) : '链接地址需以 http:// 或 https:// 开头';
+    el.previewLink.classList.toggle('is-invalid', !linkUrl);
+  } else {
+    el.previewLink.hidden = true;
   }
-
-  el.previewMeta.replaceChildren();
-  const artistLines = [t.artist, [t.artistZh, t.artistLife].filter(Boolean).join(' · ')].filter(Boolean).join('\n');
-  const techniqueLines = [t.mediumZh, t.medium].filter(Boolean).join('\n');
-  appendMetaEntry(el.previewMeta, 'Artiste', artistLines || '—');
-  appendMetaEntry(el.previewMeta, 'Année', t.year || '—');
-  appendMetaEntry(el.previewMeta, 'Technique', techniqueLines || '—');
-  appendMetaEntry(el.previewMeta, 'Dimensions', t.dimensions || '—');
-  appendMetaEntry(el.previewMeta, 'Salle', 'Salle d’Honneur · Galerie Dorée');
-  appendMetaEntry(el.previewMeta, 'Collection', 'Aurélia · Images en open access (CC0)');
-
-  const credit = t.credit.trim();
-  el.previewCredit.textContent = `图像来源：${credit ? `${credit}. ` : ''}The Metropolitan Museum of Art, New York（开放获取 CC0）。`;
-
-  el.previewStageNote.textContent = [t.mediumZh, t.dimensions].filter(Boolean).join(' · ') || '—';
 }
 
 function formatBytes(bytes) {
@@ -698,8 +661,8 @@ function renderPreviewImage() {
   if (el.previewReflection.getAttribute('src') !== thumbUrl) el.previewReflection.src = thumbUrl;
   if (el.imgThumb.getAttribute('src') !== thumbUrl) el.imgThumb.src = thumbUrl;
 
-  const title = (state.draftText.titleZh || art.titleZh || '').trim();
-  el.previewImage.alt = title ? `${title}，${state.draftText.artist || art.artist}` : '';
+  const title = (state.draftText.title || art.title || '').trim();
+  el.previewImage.alt = title ? `${title} 预览图` : '';
   el.imgThumb.alt = title ? `${title} 缩略图` : '';
   el.resetImageBtn.disabled = !img;
   el.imageDrop.classList.toggle('has-custom', !!img);

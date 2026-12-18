@@ -173,7 +173,7 @@
                 <div class="detail__stage-note adm-stage-note">
                   <span class="eyebrow">Salle d’Honneur</span>
                   <span class="hairline"></span>
-                  <span class="eyebrow" id="previewStageNote"></span>
+                  <span class="eyebrow">Galerie Dorée</span>
                 </div>
               </section>
 
@@ -184,14 +184,7 @@
                   <span>Chef-d’œuvre</span>
                 </div>
 
-                <div class="detail__title-fr" id="previewTitleFr"></div>
-                <div class="detail__title-zh" id="previewTitleZh"></div>
-
-                <p class="detail__artist">
-                  <span id="previewArtist"></span>
-                  <span class="sep">·</span>
-                  <span id="previewArtistLife"></span>
-                </p>
+                <h2 class="detail__title" id="previewTitle"></h2>
 
                 <p class="detail__tagline" id="previewTagline"></p>
 
@@ -200,15 +193,16 @@
                   <div id="previewBody"></div>
                 </div>
 
-                <blockquote class="detail__quote" id="previewQuote"></blockquote>
-
-                <div class="detail__details" id="previewDetails"></div>
-
-                <dl class="detail__meta" id="previewMeta"></dl>
-
-                <footer class="detail__credit adm-preview__credit">
-                  <span id="previewCredit"></span>
-                </footer>
+                <div class="detail__link" id="previewLink" hidden>
+                  <span class="detail__link-label">Pour aller plus loin <i>·</i> 延伸链接</span>
+                  <span class="detail__link-anchor" id="previewLinkAnchor">
+                    <span class="detail__link-name" id="previewLinkName"></span>
+                    <span class="detail__link-icon" aria-hidden="true">
+                      <svg viewBox="0 0 24 24"><path d="M7 17 17 7M9 7h8v8" fill="none" stroke="currentColor" stroke-width="1.4" stroke-linecap="round" stroke-linejoin="round" /></svg>
+                    </span>
+                  </span>
+                  <span class="detail__link-host" id="previewLinkHost"></span>
+                </div>
               </section>
             </article>
           </div>
@@ -271,179 +265,80 @@
               <input type="file" id="imageInput" accept="image/jpeg,image/png,image/webp,image/avif" hidden />
             </section>
 
-            <!-- 02 · Titles & artist -->
+            <!-- 02 · Title -->
             <section class="adm-sec">
               <header class="adm-sec__head">
                 <span class="adm-sec__num">02</span>
-                <h3 class="adm-sec__title">标题与作者</h3>
-                <span class="adm-sec__fr">Titre &amp; artiste</span>
+                <h3 class="adm-sec__title">标题</h3>
+                <span class="adm-sec__fr">Titre</span>
               </header>
 
               <label class="adm-field">
-                <span class="adm-field__label"><span>中文标题 <em class="adm-req">*</em></span><small>首页标题 · Titre ZH</small></span>
-                <input data-field="titleZh" type="text" maxlength="48" required placeholder="例如：X 夫人" />
-              </label>
-
-              <label class="adm-field">
-                <span class="adm-field__label"><span>原文标题 <em class="adm-req">*</em></span><small>展签与作品页 · Titre original</small></span>
-                <input data-field="title" type="text" maxlength="96" required placeholder="Madame X (Virginie Amélie Avegno Gautreau)" />
-              </label>
-
-              <div class="adm-row">
-                <label class="adm-field">
-                  <span class="adm-field__label"><span>艺术家 <em class="adm-req">*</em></span><small>Artiste</small></span>
-                  <input data-field="artist" type="text" maxlength="70" required placeholder="John Singer Sargent" />
-                </label>
-                <label class="adm-field">
-                  <span class="adm-field__label"><span>艺术家（中文） <em class="adm-req">*</em></span><small>Artiste ZH</small></span>
-                  <input data-field="artistZh" type="text" maxlength="40" required placeholder="约翰·辛格·萨金特" />
-                </label>
-              </div>
-
-              <div class="adm-row">
-                <label class="adm-field">
-                  <span class="adm-field__label"><span>国籍 / 生卒 <em class="adm-req">*</em></span><small>Vie</small></span>
-                  <input data-field="artistLife" type="text" maxlength="40" required placeholder="美国，1856–1925" />
-                </label>
-                <label class="adm-field">
-                  <span class="adm-field__label"><span>年代 <em class="adm-req">*</em></span><small>首页与展签 · Date</small></span>
-                  <input data-field="date" type="text" maxlength="30" required placeholder="1883–84" />
-                </label>
-              </div>
-
-              <label class="adm-field">
-                <span class="adm-field__label"><span>年份 <em class="adm-req">*</em></span><small>作品页元数据 · Année</small></span>
-                <input data-field="year" type="text" maxlength="30" required placeholder="1883–1884" />
+                <span class="adm-field__label"><span>标题 <em class="adm-req">*</em></span><small>首页标题、3D 展签与作品页</small></span>
+                <input data-field="title" type="text" maxlength="60" required placeholder="例如：X 夫人" />
               </label>
             </section>
 
-            <!-- 03 · Medium & dimensions -->
+            <!-- 03 · Tagline -->
             <section class="adm-sec">
               <header class="adm-sec__head">
                 <span class="adm-sec__num">03</span>
-                <h3 class="adm-sec__title">材质与尺寸</h3>
-                <span class="adm-sec__fr">Technique &amp; dimensions</span>
+                <h3 class="adm-sec__title">一句话导语</h3>
+                <span class="adm-sec__fr">Accroche</span>
               </header>
 
-              <div class="adm-row">
-                <label class="adm-field">
-                  <span class="adm-field__label"><span>材质（原文） <em class="adm-req">*</em></span><small>Technique</small></span>
-                  <input data-field="medium" type="text" maxlength="60" required placeholder="Oil on canvas" />
-                </label>
-                <label class="adm-field">
-                  <span class="adm-field__label"><span>材质（中文） <em class="adm-req">*</em></span><small>Technique ZH</small></span>
-                  <input data-field="mediumZh" type="text" maxlength="36" required placeholder="布面油画" />
-                </label>
-              </div>
-
-              <div class="adm-row">
-                <label class="adm-field">
-                  <span class="adm-field__label"><span>尺寸 <em class="adm-req">*</em></span><small>作品页元数据</small></span>
-                  <input data-field="dimensions" type="text" maxlength="44" required placeholder="208.6 × 109.9 cm" />
-                </label>
-                <label class="adm-field">
-                  <span class="adm-field__label"><span>尺寸（展签） <em class="adm-req">*</em></span><small>3D 展签 · 小数用逗号</small></span>
-                  <input data-field="dimensionsShort" type="text" maxlength="44" required placeholder="208,6 × 109,9 cm" />
-                </label>
-              </div>
+              <label class="adm-field">
+                <span class="adm-field__label"><span>一句话导语 <em class="adm-req">*</em></span><small>首页标题下方与 3D 展签</small></span>
+                <input data-field="tagline" type="text" maxlength="80" required placeholder="一袭黑缎，让整个巴黎屏住呼吸。" />
+              </label>
             </section>
 
-            <!-- 04 · Editorial copy -->
+            <!-- 04 · Lead -->
             <section class="adm-sec">
               <header class="adm-sec__head">
                 <span class="adm-sec__num">04</span>
-                <h3 class="adm-sec__title">展陈文案</h3>
-                <span class="adm-sec__fr">Textes</span>
+                <h3 class="adm-sec__title">导语</h3>
+                <span class="adm-sec__fr">Chapeau</span>
               </header>
 
               <label class="adm-field">
-                <span class="adm-field__label"><span>一句话导语 <em class="adm-req">*</em></span><small>首页与作品页 · Accroche</small></span>
-                <input data-field="tagline" type="text" maxlength="80" required placeholder="一袭黑缎，让整个巴黎屏住呼吸。" />
-              </label>
-
-              <label class="adm-field">
-                <span class="adm-field__label"><span>导语 <em class="adm-req">*</em></span><small>作品页首段 · Chapeau</small></span>
-                <textarea data-field="lead" rows="3" maxlength="360" required></textarea>
-              </label>
-
-              <label class="adm-field">
-                <span class="adm-field__label"><span>正文第一段 <em class="adm-req">*</em></span><small>作品页 · Paragraphe 1</small></span>
-                <textarea data-field="body.0" rows="4" maxlength="800" required></textarea>
-              </label>
-
-              <label class="adm-field">
-                <span class="adm-field__label"><span>正文第二段 <em class="adm-req">*</em></span><small>作品页 · Paragraphe 2</small></span>
-                <textarea data-field="body.1" rows="4" maxlength="800" required></textarea>
-              </label>
-
-              <label class="adm-field">
-                <span class="adm-field__label"><span>引语 <em class="adm-req">*</em></span><small>作品页 · Citation</small></span>
-                <textarea data-field="quote" rows="2" maxlength="180" required></textarea>
+                <span class="adm-field__label"><span>导语 <em class="adm-req">*</em></span><small>作品页首段</small></span>
+                <textarea data-field="lead" rows="4" maxlength="360" required placeholder="用两三句话概括作品最动人的地方。"></textarea>
               </label>
             </section>
 
-            <!-- 05 · Detail cards -->
+            <!-- 05 · Body -->
             <section class="adm-sec">
               <header class="adm-sec__head">
                 <span class="adm-sec__num">05</span>
-                <h3 class="adm-sec__title">细节卡片</h3>
-                <span class="adm-sec__fr">Détails · 3 cartes</span>
+                <h3 class="adm-sec__title">正文</h3>
+                <span class="adm-sec__fr">Texte</span>
               </header>
 
-              <div class="adm-detail-card">
-                <span class="adm-detail-card__label">细节 01</span>
-                <label class="adm-field">
-                  <span class="adm-field__label"><span>小标题 <em class="adm-req">*</em></span><small>Titre</small></span>
-                  <input data-field="details.0.k" type="text" maxlength="20" required />
-                </label>
-                <label class="adm-field">
-                  <span class="adm-field__label"><span>说明 <em class="adm-req">*</em></span><small>Texte</small></span>
-                  <textarea data-field="details.0.v" rows="2" maxlength="100" required></textarea>
-                </label>
-              </div>
-
-              <div class="adm-detail-card">
-                <span class="adm-detail-card__label">细节 02</span>
-                <label class="adm-field">
-                  <span class="adm-field__label"><span>小标题 <em class="adm-req">*</em></span><small>Titre</small></span>
-                  <input data-field="details.1.k" type="text" maxlength="20" required />
-                </label>
-                <label class="adm-field">
-                  <span class="adm-field__label"><span>说明 <em class="adm-req">*</em></span><small>Texte</small></span>
-                  <textarea data-field="details.1.v" rows="2" maxlength="100" required></textarea>
-                </label>
-              </div>
-
-              <div class="adm-detail-card">
-                <span class="adm-detail-card__label">细节 03</span>
-                <label class="adm-field">
-                  <span class="adm-field__label"><span>小标题 <em class="adm-req">*</em></span><small>Titre</small></span>
-                  <input data-field="details.2.k" type="text" maxlength="20" required />
-                </label>
-                <label class="adm-field">
-                  <span class="adm-field__label"><span>说明 <em class="adm-req">*</em></span><small>Texte</small></span>
-                  <textarea data-field="details.2.v" rows="2" maxlength="100" required></textarea>
-                </label>
-              </div>
+              <label class="adm-field">
+                <span class="adm-field__label"><span>正文 <em class="adm-req">*</em></span><small>作品页正文 · 段落之间空一行</small></span>
+                <textarea data-field="body" rows="9" maxlength="2000" required placeholder="第一段……&#10;&#10;第二段……"></textarea>
+              </label>
             </section>
 
-            <!-- 06 · Source -->
+            <!-- 06 · Link -->
             <section class="adm-sec">
               <header class="adm-sec__head">
                 <span class="adm-sec__num">06</span>
-                <h3 class="adm-sec__title">来源与链接</h3>
-                <span class="adm-sec__fr">Crédits</span>
+                <h3 class="adm-sec__title">延伸链接</h3>
+                <span class="adm-sec__fr">Lien</span>
               </header>
 
               <label class="adm-field">
-                <span class="adm-field__label"><span>来源说明 <em class="adm-req">*</em></span><small>作品页来源行 · Crédit</small></span>
-                <textarea data-field="credit" rows="2" maxlength="260" required></textarea>
+                <span class="adm-field__label"><span>链接名称</span><small>作品页点击展品后显示，可点击跳转</small></span>
+                <input data-field="linkName" type="text" maxlength="60" placeholder="The Metropolitan Museum of Art" />
               </label>
 
               <label class="adm-field">
-                <span class="adm-field__label"><span>馆藏链接</span><small>选填 · 需 http(s):// 开头</small></span>
-                <input data-field="metUrl" type="url" maxlength="240" inputmode="url" placeholder="https://www.metmuseum.org/art/collection/search/…" />
+                <span class="adm-field__label"><span>链接地址</span><small>需以 http:// 或 https:// 开头</small></span>
+                <input data-field="linkUrl" type="url" maxlength="240" inputmode="url" placeholder="https://www.metmuseum.org/art/collection/search/…" />
               </label>
+              <p class="adm-hint">链接信息仅在首页点击展品后的作品页展示：链接名称是可点击的文字，将在新窗口打开链接地址。两项需同时填写；都留空则不显示链接区块。</p>
             </section>
           </form>
 

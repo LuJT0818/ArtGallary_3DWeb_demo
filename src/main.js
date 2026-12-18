@@ -46,9 +46,9 @@ function buildModules() {
       kind: 'art',
       index: i,
       num: pad2(i + 1),
-      zh: art.titleZh,
-      fr: art.title.replace(/\s*\([^)]*\)\s*$/, ''),
-      sub: `${art.artist} · ${art.date}`,
+      zh: art.title,
+      fr: `N° ${pad2(i + 1)} · Chef-d’œuvre`,
+      sub: art.tagline || 'Chef-d’œuvre',
     })),
     {
       id: 'visit',
@@ -83,8 +83,6 @@ const el = {
   hero: $('#heroCopy'),
   heroIndex: $('#heroIndex'),
   heroTitle: $('#heroTitle'),
-  heroArtist: $('#heroArtist'),
-  heroDate: $('#heroDate'),
   heroTagline: $('#heroTagline'),
   heroOpen: $('#heroOpen'),
   scrollCue: $('#scrollCue'),
@@ -96,8 +94,7 @@ const el = {
   tooltip: $('#artTooltip'),
   tipNum: $('#tipNum'),
   tipTitle: $('#tipTitle'),
-  tipTitleFr: $('#tipTitleFr'),
-  tipMeta: $('#tipMeta'),
+  tipTagline: $('#tipTagline'),
 
   cursor: $('#cursor'),
   brandLink: $('#brandLink'),
@@ -112,23 +109,18 @@ const el = {
   detailImage: $('#detailImage'),
   detailReflection: $('#detailReflection'),
   detailNum: $('#detailNum'),
-  detailTitleFr: $('#detailTitleFr'),
-  detailTitleZh: $('#detailTitleZh'),
-  detailArtist: $('#detailArtist'),
-  detailArtistLife: $('#detailArtistLife'),
+  detailTitle: $('#detailTitle'),
   detailTagline: $('#detailTagline'),
   detailLead: $('#detailLead'),
   detailBody: $('#detailBody'),
-  detailQuote: $('#detailQuote'),
-  detailDetails: $('#detailDetails'),
-  detailMeta: $('#detailMeta'),
+  detailLink: $('#detailLink'),
+  detailLinkAnchor: $('#detailLinkAnchor'),
+  detailLinkName: $('#detailLinkName'),
+  detailLinkHost: $('#detailLinkHost'),
   detailPrev: $('#detailPrev'),
   detailNext: $('#detailNext'),
   detailPrevTitle: $('#detailPrevTitle'),
   detailNextTitle: $('#detailNextTitle'),
-  detailCredit: $('#detailCredit'),
-  detailMet: $('#detailMet'),
-  detailStageNote: $('#detailStageNote'),
   artFrame: $('#artFrame'),
   detailStage: $('.detail__stage'),
 
@@ -259,8 +251,8 @@ function buildRail() {
     b.type = 'button';
     b.className = 'rail-dot interactive';
     b.dataset.index = String(i);
-    b.dataset.title = art.titleZh;
-    b.setAttribute('aria-label', `前往第 ${i + 1} 幅作品：${art.titleZh}`);
+    b.dataset.title = art.title;
+    b.setAttribute('aria-label', `前往第 ${i + 1} 幅作品：${art.title}`);
     b.textContent = pad2(i + 1);
     b.addEventListener('click', () => {
       if (infoOpen) closeInfo();
@@ -276,9 +268,7 @@ function setActive(i, force = false) {
   const art = artworks[i];
   if (!art) return;
   el.heroIndex.textContent = `N° ${pad2(i + 1)}`;
-  el.heroTitle.textContent = art.titleZh;
-  el.heroArtist.textContent = art.artist;
-  el.heroDate.textContent = art.date;
+  el.heroTitle.textContent = art.title;
   el.heroTagline.textContent = art.tagline;
   el.hero.dataset.ready = '1';
 
@@ -304,9 +294,8 @@ function setHover(i) {
   } else {
     const art = artworks[i];
     el.tipNum.textContent = `N° ${pad2(i + 1)}`;
-    el.tipTitle.textContent = art.titleZh;
-    el.tipTitleFr.textContent = art.title;
-    el.tipMeta.textContent = `${art.artist} · ${art.date}`;
+    el.tipTitle.textContent = art.title;
+    el.tipTagline.textContent = art.tagline;
     el.tooltip.setAttribute('aria-hidden', 'false');
     el.tooltip.classList.add('is-visible');
   }
@@ -419,6 +408,26 @@ function parseRoute() {
   return { view: 'gallery' };
 }
 
+/** Only http(s) links may ever reach an href. */
+function safeHttpUrl(value) {
+  const raw = String(value ?? '').trim();
+  if (!raw) return '';
+  try {
+    const url = new URL(raw);
+    return url.protocol === 'http:' || url.protocol === 'https:' ? url.href : '';
+  } catch {
+    return '';
+  }
+}
+
+function linkHost(url) {
+  try {
+    return new URL(url).host.replace(/^www\./, '');
+  } catch {
+    return '';
+  }
+}
+
 function renderDetail(index) {
   const art = artworks[index];
   const n = artworks.length;
@@ -429,43 +438,43 @@ function renderDetail(index) {
   el.detailWatermark.textContent = pad2(index + 1);
   el.detailCount.innerHTML = `${pad2(index + 1)} <i>/</i> ${pad2(n)}`;
   el.detailNum.textContent = `N° ${pad2(index + 1)}`;
-  el.detailTitleFr.textContent = art.title;
-  el.detailTitleZh.textContent = art.titleZh;
-  el.detailArtist.textContent = art.artist;
-  el.detailArtistLife.textContent = art.artistLife;
-  el.detailTagline.textContent = art.tagline;
-  el.detailLead.textContent = art.lead;
-  el.detailBody.innerHTML = art.body.map((p) => `<p>${p}</p>`).join('');
-  el.detailQuote.textContent = art.quote;
-  el.detailDetails.innerHTML = art.details
-    .map(
-      (d) =>
-        `<div class="detail-detail"><div class="detail-detail__k">${d.k}</div><div class="detail-detail__v">${d.v}</div></div>`
-    )
-    .join('');
+  el.detailTitle.textContent = art.title;
+  el.detailTagline.textContent = art.tagline || '';
+  el.detailTagline.hidden = !String(art.tagline || '').trim();
+  el.detailLead.textContent = art.lead || '';
+  el.detailLead.hidden = !String(art.lead || '').trim();
 
-  const meta = [
-    ['Artiste', `${art.artist}<br />${art.artistZh} · ${art.artistLife}`],
-    ['Année', art.year],
-    ['Technique', `${art.mediumZh}<br />${art.medium}`],
-    ['Dimensions', art.dimensions],
-    ['Salle', 'Salle d’Honneur · Galerie Dorée'],
-    ['Collection', 'Aurélia · Images en open access (CC0)'],
-  ];
-  el.detailMeta.innerHTML = meta
-    .map(([k, v]) => `<div><dt>${k}</dt><dd>${v}</dd></div>`)
-    .join('');
+  el.detailBody.replaceChildren();
+  for (const paragraph of art.body || []) {
+    if (!String(paragraph).trim()) continue;
+    const p = document.createElement('p');
+    p.textContent = paragraph;
+    el.detailBody.appendChild(p);
+  }
 
-  el.detailPrevTitle.textContent = `${prev.titleZh} · ${prev.artist}`;
-  el.detailNextTitle.textContent = `${next.titleZh} · ${next.artist}`;
-  el.detailPrev.setAttribute('aria-label', `上一幅：${prev.titleZh}`);
-  el.detailNext.setAttribute('aria-label', `下一幅：${next.titleZh}`);
+  // Extended link: only rendered after opening the artwork, and only http(s)
+  const linkUrl = safeHttpUrl(art.linkUrl);
+  const linkName = String(art.linkName || '').trim();
+  if (linkUrl) {
+    const label = linkName || linkUrl;
+    el.detailLink.hidden = false;
+    el.detailLinkAnchor.href = linkUrl;
+    el.detailLinkName.textContent = label;
+    el.detailLinkHost.textContent = linkHost(linkUrl);
+    el.detailLinkAnchor.setAttribute('aria-label', `${label}（在新窗口打开）`);
+  } else {
+    el.detailLink.hidden = true;
+    el.detailLinkAnchor.removeAttribute('href');
+    el.detailLinkName.textContent = '';
+    el.detailLinkHost.textContent = '';
+  }
 
-  el.detailCredit.textContent = `图像来源：${art.credit}. The Metropolitan Museum of Art, New York（开放获取 CC0）。`;
-  el.detailMet.href = art.metUrl;
-  el.detailStageNote.textContent = `${art.mediumZh} · ${art.dimensions}`;
+  el.detailPrevTitle.textContent = prev.title;
+  el.detailNextTitle.textContent = next.title;
+  el.detailPrev.setAttribute('aria-label', `上一幅：${prev.title}`);
+  el.detailNext.setAttribute('aria-label', `下一幅：${next.title}`);
 
-  el.detailImage.alt = `${art.titleZh}，${art.artist}，${art.date}`;
+  el.detailImage.alt = `作品：${art.title}`;
   el.detailImage.src = art.image;
   el.detailReflection.src = art.thumb;
 
@@ -542,7 +551,7 @@ function openDetail(index, { push = true, initial = false } = {}) {
     const url = `#/oeuvre/${art.slug}`;
     if (window.location.hash !== url) window.history.pushState({ view: 'detail', index }, '', url);
   }
-  document.title = `${art.titleZh} · ${art.title} — AURÉLIA`;
+  document.title = `${art.title} — AURÉLIA`;
   updateNavState();
   recalcCursorMode();
 }

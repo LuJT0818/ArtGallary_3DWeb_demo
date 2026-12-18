@@ -169,11 +169,6 @@
           <span>Chef-d’œuvre</span>
         </div>
         <h1 class="hero-copy__title" id="heroTitle">X 夫人</h1>
-        <p class="hero-copy__meta">
-          <span id="heroArtist">John Singer Sargent</span>
-          <span class="sep">·</span>
-          <span id="heroDate">1883–1884</span>
-        </p>
         <p class="hero-copy__tagline" id="heroTagline">一袭黑缎，让整个巴黎屏住呼吸。</p>
         <button class="hero-link interactive" id="heroOpen" type="button">
           <span>探索这幅画作</span>
@@ -207,8 +202,7 @@
           <span class="art-tooltip__hint">Cliquer pour entrer</span>
         </div>
         <div class="art-tooltip__title" id="tipTitle">X 夫人</div>
-        <div class="art-tooltip__fr" id="tipTitleFr">Madame X</div>
-        <div class="art-tooltip__meta" id="tipMeta">John Singer Sargent · 1883–1884</div>
+        <div class="art-tooltip__tagline" id="tipTagline">一袭黑缎，让整个巴黎屏住呼吸。</div>
         <div class="art-tooltip__cta">
           <span>探索画作</span>
           <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 12h15M13 6l6 6-6 6" fill="none" stroke="currentColor" stroke-width="1.5" /></svg>
@@ -297,7 +291,7 @@
             <div class="detail__stage-note">
               <span class="eyebrow">Salle d’Honneur</span>
               <span class="hairline"></span>
-              <span class="eyebrow" id="detailStageNote">Huile sur toile</span>
+              <span class="eyebrow">Galerie Dorée</span>
             </div>
           </section>
 
@@ -308,14 +302,7 @@
               <span>Chef-d’œuvre</span>
             </div>
 
-            <h1 class="detail__title-fr" id="detailTitleFr">Madame X</h1>
-            <div class="detail__title-zh" id="detailTitleZh">X 夫人</div>
-
-            <p class="detail__artist">
-              <span id="detailArtist">John Singer Sargent</span>
-              <span class="sep">·</span>
-              <span id="detailArtistLife">美国，1856–1925</span>
-            </p>
+            <h1 class="detail__title" id="detailTitle">X 夫人</h1>
 
             <p class="detail__tagline" id="detailTagline"></p>
 
@@ -324,11 +311,16 @@
               <div id="detailBody"></div>
             </div>
 
-            <blockquote class="detail__quote" id="detailQuote"></blockquote>
-
-            <div class="detail__details" id="detailDetails"></div>
-
-            <dl class="detail__meta" id="detailMeta"></dl>
+            <div class="detail__link" id="detailLink" hidden>
+              <span class="detail__link-label">Pour aller plus loin <i>·</i> 延伸链接</span>
+              <a class="detail__link-anchor interactive" id="detailLinkAnchor" href="#" target="_blank" rel="noopener noreferrer">
+                <span class="detail__link-name" id="detailLinkName"></span>
+                <span class="detail__link-icon" aria-hidden="true">
+                  <svg viewBox="0 0 24 24"><path d="M7 17 17 7M9 7h8v8" fill="none" stroke="currentColor" stroke-width="1.4" stroke-linecap="round" stroke-linejoin="round" /></svg>
+                </span>
+              </a>
+              <span class="detail__link-host" id="detailLinkHost"></span>
+            </div>
 
             <div class="detail__pager">
               <button class="pager-btn pager-btn--prev interactive" id="detailPrev" type="button">
@@ -340,14 +332,6 @@
                 <span class="pager-btn__title" id="detailNextTitle">下一幅</span>
               </button>
             </div>
-
-            <footer class="detail__credit">
-              <span id="detailCredit"></span>
-              <a id="detailMet" class="interactive" href="#" target="_blank" rel="noopener noreferrer">
-                The Metropolitan Museum of Art
-                <svg viewBox="0 0 16 16" aria-hidden="true"><path d="M4 12 12 4M5.5 4H12v6.5" fill="none" stroke="currentColor" stroke-width="1.2" /></svg>
-              </a>
-            </footer>
           </section>
         </div>
       </div>

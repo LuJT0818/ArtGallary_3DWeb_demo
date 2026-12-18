@@ -816,20 +816,10 @@ body.admin-body {
   border-top: 1px solid rgba(207, 163, 92, 0.14);
 }
 
-.adm-preview .detail__title-fr {
-  margin: 20px 0 6px;
-  font-size: clamp(28px, 2.6vw, 40px);
-  line-height: 1.06;
-}
-
-.adm-preview .detail__title-zh {
-  margin-bottom: 16px;
-  font-size: clamp(18px, 1.5vw, 23px);
-}
-
-.adm-preview .detail__artist {
-  font-size: 10px;
-  margin-bottom: 22px;
+.adm-preview .detail__title {
+  margin: 20px 0 20px;
+  font-size: clamp(27px, 2.5vw, 38px);
+  line-height: 1.14;
 }
 
 .adm-preview .detail__tagline {
@@ -851,45 +841,30 @@ body.admin-body {
   line-height: 2;
 }
 
-.adm-preview .detail__quote {
-  margin: 22px 0 26px;
-  padding: 15px 18px 15px 22px;
-  font-size: clamp(17px, 1.4vw, 20px);
+.adm-preview .detail__link {
+  margin: 24px 0 4px;
+  padding: 17px 20px 15px 20px;
 }
 
-.adm-preview .detail__details {
-  margin-bottom: 24px;
+.adm-preview .detail__link-name {
+  font-size: clamp(18px, 1.5vw, 22px);
 }
 
-.adm-preview .detail-detail {
-  padding: 14px 11px 14px 0;
+.adm-preview .detail__link-icon {
+  width: 30px;
+  height: 30px;
 }
 
-.adm-preview .detail-detail + .detail-detail {
-  padding-left: 11px;
+.adm-preview .detail__link.is-invalid {
+  border-color: rgba(212, 123, 101, 0.45);
+  border-left-color: #d47b65;
 }
 
-.adm-preview .detail-detail__k {
-  margin-bottom: 6px;
-  font-size: 12.5px;
-}
-
-.adm-preview .detail-detail__v {
-  font-size: 11px;
-  line-height: 1.8;
-}
-
-.adm-preview .detail__meta {
-  gap: 13px 26px;
-  margin-bottom: 26px;
-}
-
-.adm-preview .detail__meta dd {
-  font-size: 12.5px;
-}
-
-.adm-preview__credit {
-  padding-top: 16px;
+.adm-preview .detail__link.is-invalid .detail__link-host {
+  font-size: 10px;
+  letter-spacing: 0.04em;
+  text-transform: none;
+  color: #e3a493;
 }
 
 /* ==========================================================================
@@ -1271,35 +1246,6 @@ body.admin-body {
   line-height: 1.75;
   letter-spacing: 0.01em;
   color: rgba(242, 231, 213, 0.38);
-}
-
-/* ---- Detail cards ---- */
-.adm-detail-card {
-  display: grid;
-  grid-template-columns: minmax(0, 0.82fr) minmax(0, 1.18fr);
-  column-gap: 10px;
-  align-items: start;
-  margin-bottom: 10px;
-  padding: 12px 13px 1px;
-  border: 1px solid rgba(207, 163, 92, 0.14);
-  border-radius: 4px;
-  background: rgba(255, 246, 228, 0.018);
-}
-
-.adm-detail-card__label {
-  grid-column: 1 / -1;
-  display: block;
-  margin-bottom: 9px;
-  font-family: var(--font-sans);
-  font-size: 9px;
-  font-weight: 600;
-  letter-spacing: 0.18em;
-  text-transform: uppercase;
-  color: rgba(207, 163, 92, 0.72);
-}
-
-.adm-detail-card .adm-field {
-  margin-bottom: 10px;
 }
 
 /* ---- Editor footer ---- */

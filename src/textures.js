@@ -367,23 +367,56 @@ export function makeGrainTexture({ size = 256, seed = 7 } = {}) {
 /* ------------------------------------------------------------------ */
 /*  Museum label (canvas for 3D plaque)                                */
 /* ------------------------------------------------------------------ */
-function wrapLines(ctx, text, maxWidth, maxLines = 3) {
-  const words = text.split(' ');
+/** Wrap text for canvas: Latin words stay whole, CJK characters may break anywhere. */
+function wrapLines(ctx, text, maxWidth, maxLines = 2) {
+  const raw = String(text || '')
+    .replace(/\s+/g, ' ')
+    .trim();
+  if (!raw) return [];
+
+  const tokens = [];
+  let word = '';
+  const flushWord = () => {
+    if (word) {
+      tokens.push(word);
+      word = '';
+    }
+  };
+  for (const ch of raw) {
+    if (ch === ' ') {
+      flushWord();
+      tokens.push(' ');
+    } else if (/[\u2E80-\u9FFF\uF900-\uFAFF\uFF00-\uFFEF\u3000-\u303F]/.test(ch)) {
+      flushWord();
+      tokens.push(ch);
+    } else {
+      word += ch;
+    }
+  }
+  flushWord();
+
   const lines = [];
   let line = '';
-  for (const word of words) {
-    const test = line ? `${line} ${word}` : word;
-    if (ctx.measureText(test).width > maxWidth && line) {
-      lines.push(line);
-      line = word;
+  for (const token of tokens) {
+    if (token === ' ') {
+      if (line) line += ' ';
+      continue;
+    }
+    const test = line + token;
+    if (line.trim() && ctx.measureText(test).width > maxWidth) {
+      lines.push(line.trim());
+      line = token;
     } else {
       line = test;
     }
   }
-  if (line) lines.push(line);
+  if (line.trim()) lines.push(line.trim());
+
   if (lines.length > maxLines) {
     const kept = lines.slice(0, maxLines);
-    kept[maxLines - 1] = `${kept[maxLines - 1].replace(/[\s,.;:]+$/, '')}…`;
+    let last = kept[maxLines - 1];
+    while (last.length > 1 && ctx.measureText(`${last}…`).width > maxWidth) last = last.slice(0, -1);
+    kept[maxLines - 1] = `${last.replace(/[\s,.;:，。；：、]+$/, '')}…`;
     return kept;
   }
   return lines;
@@ -395,6 +428,9 @@ export function makePlaqueTexture(art) {
   const H = 340;
   const OUT_W = 512;
   const OUT_H = 242;
+  const title = String(art.title || '').trim();
+  const tagline = String(art.tagline || '').trim();
+
   const c = canvasOf(OUT_W, OUT_H, (ctx) => {
     ctx.setTransform(OUT_W / W, 0, 0, OUT_H / H, 0, 0);
     // Deep aubergine enamel card
@@ -426,41 +462,55 @@ export function makePlaqueTexture(art) {
     ctx.font = '600 24px Manrope, Arial, sans-serif';
     ctx.fillText(`N° ${String(art.index + 1).padStart(2, '0')}  ·  SALLE D’HONNEUR`, 54, 78);
 
-    // Title (italic serif)
+    // Title — Latin glyphs render in Cormorant Garamond, CJK glyphs in Noto Serif SC
     ctx.fillStyle = '#f3e7d2';
-    ctx.font = 'italic 600 48px "Cormorant Garamond", Georgia, serif';
-    let size = 48;
-    let lines = wrapLines(ctx, art.title, W - 108, 2);
-    while (lines.length > 2 && size > 34) {
+    const titleFont = (size) => `600 ${size}px "Cormorant Garamond", "Noto Serif SC", Georgia, serif`;
+    let size = 46;
+    ctx.font = titleFont(size);
+    let lines = wrapLines(ctx, title, W - 108, 2);
+    while (lines.length > 2 && size > 32) {
       size -= 4;
-      ctx.font = `italic 600 ${size}px "Cormorant Garamond", Georgia, serif`;
-      lines = wrapLines(ctx, art.title, W - 108, 2);
+      ctx.font = titleFont(size);
+      lines = wrapLines(ctx, title, W - 108, 2);
     }
     let y = 140;
     for (const line of lines) {
       ctx.fillText(line, 54, y);
-      y += size * 1.06;
+      y += size * 1.12;
     }
+    const lastBaseline = lines.length ? 140 + (lines.length - 1) * size * 1.12 : 140;
 
     // Thin gold flourish
+    const flourishY = Math.min(lastBaseline + 36, 252);
     ctx.strokeStyle = 'rgba(214, 177, 112, 0.65)';
     ctx.lineWidth = 2;
     ctx.beginPath();
-    ctx.moveTo(54, 222);
-    ctx.lineTo(126, 222);
+    ctx.moveTo(54, flourishY);
+    ctx.lineTo(126, flourishY);
     ctx.stroke();
     ctx.fillStyle = 'rgba(214, 177, 112, 0.85)';
     ctx.beginPath();
-    ctx.arc(136, 222, 3.5, 0, Math.PI * 2);
+    ctx.arc(136, flourishY, 3.5, 0, Math.PI * 2);
     ctx.fill();
 
-    ctx.fillStyle = 'rgba(229, 209, 180, 0.9)';
-    ctx.font = '500 29px Manrope, Arial, sans-serif';
-    ctx.fillText(`${art.artist}, ${art.date}`, 54, 266);
-
-    ctx.fillStyle = 'rgba(214, 177, 112, 0.68)';
-    ctx.font = '500 22px Manrope, Arial, sans-serif';
-    ctx.fillText(`${art.medium} · ${art.dimensionsShort}`, 54, 302);
+    // One-line tagline
+    if (tagline) {
+      ctx.fillStyle = 'rgba(229, 209, 180, 0.86)';
+      const tagFont = (s) => `500 ${s}px "Noto Serif SC", "Cormorant Garamond", Georgia, serif`;
+      let tSize = 25;
+      ctx.font = tagFont(tSize);
+      let tLines = wrapLines(ctx, tagline, W - 108, 2);
+      while (tLines.length > 2 && tSize > 19) {
+        tSize -= 2;
+        ctx.font = tagFont(tSize);
+        tLines = wrapLines(ctx, tagline, W - 108, 2);
+      }
+      let ty = Math.min(flourishY + 38, 286);
+      for (const line of tLines) {
+        ctx.fillText(line, 54, ty);
+        ty += tSize * 1.34;
+      }
+    }
   });
   const tex = new THREE.CanvasTexture(c);
   tex.colorSpace = THREE.SRGBColorSpace;

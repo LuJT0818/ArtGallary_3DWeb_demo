@@ -12,36 +12,47 @@ const DB_NAME = 'aurelia-atelier';
 const DB_VERSION = 1;
 const STORE_NAME = 'artworks';
 
-/** Scalar text fields that can be customised for each artwork. */
-export const TEXT_KEYS = [
-  'title',
-  'titleZh',
-  'artist',
-  'artistZh',
-  'artistLife',
-  'date',
-  'year',
-  'medium',
-  'mediumZh',
-  'dimensions',
-  'dimensionsShort',
-  'tagline',
-  'lead',
-  'quote',
-  'credit',
-  'metUrl',
-];
+/** Editable text fields of an artwork module. */
+export const TEXT_KEYS = ['title', 'tagline', 'lead', 'body', 'linkName', 'linkUrl'];
 
 const asString = (value) => (value == null ? '' : String(value));
+
+/** Split a body value (blank-line separated string, or legacy array) into paragraphs. */
+export function splitParagraphs(value) {
+  if (Array.isArray(value)) {
+    return value.map((p) => asString(p).replace(/\r\n?/g, '\n').trim()).filter(Boolean);
+  }
+  return asString(value)
+    .replace(/\r\n?/g, '\n')
+    .split(/\n[ \t]*\n+/)
+    .map((p) =>
+      p
+        .split('\n')
+        .map((line) => line.trim())
+        .join('\n')
+        .trim()
+    )
+    .filter(Boolean);
+}
+
+const normalizeBody = (value) => splitParagraphs(value).join('\n\n');
+
+/** Records saved before the field set was slimmed down carry titleZh / metUrl etc. */
+function isLegacyText(src) {
+  return (
+    !('linkName' in src) &&
+    !('linkUrl' in src) &&
+    ('titleZh' in src || 'metUrl' in src || 'artist' in src || 'quote' in src)
+  );
+}
 
 /** Snapshot the editable text of an artwork (defaults or already overridden). */
 export function pickText(art) {
   const out = {};
-  for (const key of TEXT_KEYS) out[key] = asString(art[key]);
-  out.body = Array.isArray(art.body) ? art.body.map(asString) : ['', ''];
-  out.details = Array.isArray(art.details)
-    ? art.details.map((d) => ({ k: asString(d && d.k), v: asString(d && d.v) }))
-    : [];
+  for (const key of TEXT_KEYS) {
+    if (key === 'body') out.body = normalizeBody(art.body);
+    else out[key] = asString(art[key]);
+  }
   return out;
 }
 
@@ -51,17 +62,17 @@ export function cloneText(text) {
 
 /** Canonical, trimmed shape used for comparisons and for storage. */
 export function normalizeText(text) {
-  const src = text || {};
-  const out = {};
+  const src = text && typeof text === 'object' ? text : {};
   const clean = (value) => asString(value).replace(/\r\n?/g, '\n').trim();
-  for (const key of TEXT_KEYS) out[key] = clean(src[key]);
-  const body = Array.isArray(src.body) ? src.body : [];
-  out.body = [clean(body[0]), clean(body[1])];
-  const details = Array.isArray(src.details) ? src.details : [];
-  out.details = [0, 1, 2].map((i) => ({
-    k: clean(details[i] && details[i].k),
-    v: clean(details[i] && details[i].v),
-  }));
+  const legacy = isLegacyText(src);
+  const out = {};
+  out.title = clean(legacy ? src.titleZh || src.title : src.title);
+  out.tagline = clean(src.tagline);
+  out.lead = clean(src.lead);
+  out.body = normalizeBody(src.body);
+  out.linkName =
+    clean(src.linkName) || (legacy && clean(src.metUrl) ? 'The Metropolitan Museum of Art' : '');
+  out.linkUrl = clean(src.linkUrl) || (legacy ? clean(src.metUrl) : '');
   return out;
 }
 
@@ -72,15 +83,13 @@ export function textsEqual(a, b) {
 /** Copy an override snapshot onto an artwork entry (mutates `art`). */
 export function applyText(art, text) {
   if (!text || typeof text !== 'object') return;
-  for (const key of TEXT_KEYS) {
-    if (typeof text[key] === 'string') art[key] = text[key];
-  }
-  if (Array.isArray(text.body) && text.body.length) {
-    art.body = text.body.map(asString);
-  }
-  if (Array.isArray(text.details) && text.details.length) {
-    art.details = text.details.map((d) => ({ k: asString(d && d.k), v: asString(d && d.v) }));
-  }
+  const t = normalizeText(text);
+  art.title = t.title;
+  art.tagline = t.tagline;
+  art.lead = t.lead;
+  art.body = splitParagraphs(t.body);
+  art.linkName = t.linkName;
+  art.linkUrl = t.linkUrl;
 }
 
 /* ------------------------------------------------------------------ */
